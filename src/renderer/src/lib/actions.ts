@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Branch, Commit, ResetMode } from '@shared/types'
+import type { Branch, Commit, ResetMode, Worktree } from '@shared/types'
 import { api, copy, splitRemoteRef, type RepoData } from './repo'
 import { errorText, useUi } from './ui'
 
@@ -9,7 +9,8 @@ export function useActions(
   repo: string,
   data: RepoData | null,
   refresh: () => Promise<void>,
-  setBusy: (label: string | null) => void
+  setBusy: (label: string | null) => void,
+  openRepo: (path: string) => void
 ) {
   const ui = useUi()
 
@@ -99,6 +100,26 @@ export function useActions(
           return
         await run('Pushing', () => api.push(repo, remote!, branch, { force, setUpstream }), `Pushed ${branch}`)
       },
+      /** Push and set (or change) the upstream, with an optional different remote branch name. */
+      async pushSetUpstream(branch: string | null = current) {
+        if (!branch) return ui.toast('You are not on a branch (detached HEAD).', 'error')
+        if (!remotes.length) return ui.toast('Add a remote first.', 'error')
+        const up = upstreamOf(branch)
+        const v = await ui.ask({
+          title: `Push ${branch} and set upstream`,
+          fields: [
+            { name: 'remote', label: 'Remote', type: 'select', options: remoteOptions(), value: up?.remote ?? remotes[0].name },
+            { name: 'rb', label: 'Remote branch name', value: up?.branch ?? branch }
+          ],
+          okLabel: 'Push'
+        })
+        if (!v) return
+        await run(
+          'Pushing',
+          () => api.push(repo, String(v.remote), branch, { force: false, setUpstream: true, remoteBranch: String(v.rb).trim() || branch }),
+          `Pushed ${branch} → ${v.remote}/${v.rb}`
+        )
+      },
       async pushTo(branch: string) {
         if (!remotes.length) return ui.toast('Add a remote first.', 'error')
         const v = await ui.ask({
@@ -133,9 +154,18 @@ export function useActions(
         await run('Creating branch', () => api.createBranch(repo, name, startPoint, !!v.checkout), `Created ${name}`)
       },
       async checkout(ref: string) {
+        const b = data?.branches.find((x) => x.name === ref && !x.remote)
+        if (b?.worktreePath && !b.current) return a.offerWorktree(b)
         await run(`Checking out ${ref}`, () => api.checkout(repo, ref), `Checked out ${ref}`)
       },
+      /** Branch is checked out in another worktree: git can't check it out twice, so open that worktree. */
+      async offerWorktree(b: Branch) {
+        if (await ui.confirm(`${b.name} is open in another worktree`, b.worktreePath, 'Open that worktree'))
+          openRepo(b.worktreePath!)
+      },
       async checkoutRemote(b: Branch) {
+        const local = data?.branches.find((x) => !x.remote && x.name === b.shortName)
+        if (local?.worktreePath && !local.current) return a.offerWorktree(local)
         await run(
           `Checking out ${b.shortName}`,
           () => api.checkoutRemoteBranch(repo, b.name, b.shortName),
@@ -160,7 +190,7 @@ export function useActions(
       async deleteRemoteBranch(b: Branch) {
         if (!(await ui.confirm(`Delete ${b.name} on the remote?`, 'This deletes the branch on the server.', 'Delete', true)))
           return
-        await run('Deleting remote branch', () => api.deleteRemoteBranch(repo, b.remote!, b.shortName), `Deleted ${b.name}`)
+        await run('Deleting remote branch', () => api.deleteRemoteBranch(repo, b.remote!, b.shortName).then(() => `Deleted ${b.name}`))
       },
       async renameBranch(name: string) {
         const v = await ui.ask({ title: `Rename ${name}`, fields: [{ name: 'n', label: 'New name', value: name }], okLabel: 'Rename' })
@@ -209,14 +239,43 @@ export function useActions(
         await run('Aborting', () => api.abortOperation(repo), 'Aborted')
       },
 
-      async cherryPick(c: Commit) {
-        await run('Cherry-picking', () => api.cherryPick(repo, c.hash))
+      /** Cherry-pick commits onto the current branch, oldest first. */
+      async cherryPick(cs: Commit[]) {
+        const order = sortByAge(cs, true, data?.commits ?? [])
+        if (order.length > 1 && !(await ui.confirm(`Cherry-pick ${order.length} commits onto ${current ?? 'HEAD'}?`, order.map((c) => `• ${c.subject}`).join('\n'), 'Cherry-pick')))
+          return
+        await run('Cherry-picking', () => api.cherryPick(repo, order.map((c) => c.hash)))
       },
-      async revert(c: Commit) {
-        if (!(await ui.confirm('Revert commit?', `Creates a new commit undoing "${c.subject}".`, 'Revert'))) return
-        await run('Reverting', () => api.revert(repo, c.hash))
+      /** Revert commits, newest first. */
+      async revert(cs: Commit[]) {
+        const order = sortByAge(cs, false, data?.commits ?? [])
+        const what = order.length === 1 ? `"${order[0].subject}"` : `${order.length} commits`
+        if (!(await ui.confirm(`Revert ${what}?`, 'Creates new commits that undo the changes.', 'Revert'))) return
+        await run('Reverting', () => api.revert(repo, order.map((c) => c.hash)))
+      },
+      /** GitKraken "Reset <branch> to this commit" for a branch that isn't checked out. */
+      async moveBranch(c: Commit) {
+        const others = (data?.branches ?? []).filter((b) => !b.remote && !b.current && !b.worktreePath)
+        if (!others.length) return ui.toast('No other local branches to move.', 'error')
+        const v = await ui.ask({
+          title: `Reset a branch to ${c.hash.slice(0, 7)}`,
+          message: 'The branch is moved to this commit (like git branch -f). Commits only on that branch may become unreachable.',
+          fields: [{ name: 'b', label: 'Branch', type: 'select', options: others.map((b) => ({ value: b.name, label: b.name })), value: others[0].name }],
+          okLabel: 'Reset branch',
+          danger: true
+        })
+        if (!v) return
+        await run('Moving branch', () => api.moveBranch(repo, String(v.b), c.hash), `${v.b} now points at ${c.hash.slice(0, 7)}`)
+      },
+      async resetToUpstream() {
+        const up = data?.status.upstream
+        if (!current || !up) return ui.toast('The current branch has no upstream.', 'error')
+        if (!(await ui.confirm(`Reset ${current} to ${up}?`, 'Hard reset: local commits and uncommitted changes on this branch are discarded.', 'Reset', true)))
+          return
+        await run('Resetting', () => api.reset(repo, up, 'hard'))
       },
       async reset(c: Commit, mode?: ResetMode) {
+        if (!current && !(await ui.confirm('Detached HEAD', 'You are not on a branch. Reset HEAD anyway?', 'Continue'))) return
         const v = await ui.ask({
           title: `Reset ${current ?? 'HEAD'} to ${c.hash.slice(0, 7)}`,
           fields: [
@@ -321,11 +380,109 @@ export function useActions(
         await run('Removing remote', () => api.removeRemote(repo, name), `Removed ${name}`)
       },
 
+      async addWorktree(opts: { branch?: string; startPoint?: string } = {}) {
+        const locals = (data?.branches ?? []).filter((b) => !b.remote)
+        const mainWt = data?.worktrees.find((w) => w.main)?.path ?? repo
+        const parent = mainWt.replace(/[\\/][^\\/]+$/, '')
+        const repoName = mainWt.split(/[\\/]/).pop() ?? 'repo'
+        const existing = opts.branch ?? ''
+        const v = await ui.ask({
+          title: 'New worktree',
+          message: 'A worktree is a second checkout of this repo in its own folder, so you can work on another branch without stashing.',
+          fields: [
+            {
+              name: 'mode',
+              label: 'Branch',
+              type: 'select',
+              value: existing ? 'existing' : 'new',
+              options: [
+                { value: 'new', label: 'Create a new branch' },
+                { value: 'existing', label: 'Use an existing branch' }
+              ]
+            },
+            { name: 'branch', label: 'Branch name (new, local, or remote like origin/feature)', value: existing, placeholder: 'task/ABC-123' },
+            { name: 'start', label: 'Start from (for a new branch)', value: opts.startPoint ?? current ?? 'HEAD' },
+            { name: 'path', label: 'Folder (leave empty for automatic)', placeholder: `${parent}/${repoName}.worktrees/<branch>` }
+          ],
+          okLabel: 'Create worktree'
+        })
+        if (!v || !String(v.branch).trim()) return
+        const branch = String(v.branch).trim()
+        const isNew = v.mode === 'new' && !locals.some((b) => b.name === branch)
+        const slug = branch.replace(/^[^/]+\//, (m) => ((data?.remotes ?? []).some((r) => r.name + '/' === m) ? '' : m)).replace(/[\\/:*?"<>|]+/g, '-')
+        const path = String(v.path).trim() || (await api.joinPath(parent, `${repoName}.worktrees`, slug))
+        setBusy('Creating worktree')
+        try {
+          const info = await api.addWorktree(repo, path, { branch, newBranch: isNew, startPoint: String(v.start).trim() || 'HEAD' })
+          if (await ui.confirm('Worktree created', info.path, 'Open it')) openRepo(info.path)
+        } catch (e) {
+          ui.toast(errorText(e), 'error')
+        } finally {
+          setBusy(null)
+          await refresh()
+        }
+      },
+      openWorktree(wt: Worktree) {
+        openRepo(wt.path)
+      },
+      async removeWorktree(wt: Worktree) {
+        const v = await ui.ask({
+          title: `Remove worktree ${wt.branch ?? ''}`,
+          message: `${wt.path}\nThe folder is deleted. The branch itself is kept.`,
+          fields: [{ name: 'force', label: 'Force (discard uncommitted changes in it)', type: 'checkbox', value: false }],
+          okLabel: 'Remove',
+          danger: true
+        })
+        if (!v) return
+        await run('Removing worktree', () => api.removeWorktree(repo, wt.path, !!v.force), 'Worktree removed')
+      },
+      async lockWorktree(wt: Worktree) {
+        await run(wt.locked ? 'Unlocking' : 'Locking', () => api.lockWorktree(repo, wt.path, !wt.locked), wt.locked ? 'Unlocked' : 'Locked')
+      },
+      async pruneWorktrees() {
+        await run('Pruning worktrees', () => api.pruneWorktrees(repo))
+      },
+
+      async chooseAccount(host: string) {
+        const accs = (data?.accounts ?? []).filter((x) => x.host === host)
+        const cur = data?.repoAccounts.find((r) => r.host === host)
+        const v = await ui.ask({
+          title: `Account for ${host}`,
+          message: accs.length
+            ? 'Used for fetch, pull, push and pull requests in this repo. If the account has a commit name/email, it is set for this repo too.'
+            : `No saved accounts for ${host} yet. Add one in Accounts (⚙).`,
+          fields: [
+            {
+              name: 'acc',
+              label: 'Account',
+              type: 'select',
+              value: cur?.auto ? '' : (cur?.accountId ?? ''),
+              options: [
+                { value: '', label: accs.length === 1 ? `Automatic (${accs[0].label})` : 'Automatic' },
+                ...accs.map((x) => ({ value: x.id, label: `${x.label}${x.username ? ` (${x.username})` : ''}` })),
+                { value: 'system', label: 'System git credentials (SSH agent / keychain)' }
+              ]
+            }
+          ],
+          okLabel: 'Use'
+        })
+        if (!v) return
+        await run('Saving', () => api.setRepoAccount(repo, host, String(v.acc) || null), 'Account set for this repo')
+      },
+
       copy(text: string) {
         copy(text)
         ui.toast('Copied')
       }
     }
     return a
-  }, [repo, data, refresh, setBusy, ui])
+  }, [repo, data, refresh, setBusy, ui, openRepo])
+}
+
+/** Order commits by their position in the graph (topological). oldestFirst for cherry-pick. */
+function sortByAge(cs: Commit[], oldestFirst: boolean, all: Commit[]): Commit[] {
+  const pos = new Map(all.map((c, i) => [c.hash, i]))
+  // the graph lists newest first, so a larger index is older
+  const sorted = [...cs].sort((a, b) => (pos.get(a.hash) ?? 0) - (pos.get(b.hash) ?? 0))
+  return oldestFirst ? sorted.reverse() : sorted
 }

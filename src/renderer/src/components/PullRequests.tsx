@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Account, PullRequest } from '@shared/types'
+import type { Account, MergeMethod, PullRequest } from '@shared/types'
 import type { Actions } from '../lib/actions'
 import { api, type RepoData } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
@@ -25,7 +25,10 @@ export function PullRequests({ repo, data, actions, initialBranch, onSettings }:
 
   const provider = providers.find((p) => p.remote === remote)
   const word = provider?.kind === 'gitlab' ? 'merge request' : 'pull request'
-  const hasToken = accounts.some((a) => a.host === provider?.host && a.hasToken)
+  const hostAcc = data.repoAccounts.find((r) => r.host === provider?.host)
+  const hasToken = hostAcc?.accountId
+    ? accounts.some((a) => a.id === hostAcc.accountId && a.hasToken)
+    : accounts.some((a) => a.host === provider?.host && a.hasToken)
 
   const load = useCallback(async () => {
     if (!remote) return
@@ -46,6 +49,33 @@ export function PullRequests({ repo, data, actions, initialBranch, onSettings }:
   useEffect(() => {
     if (initialBranch) setCreating(true)
   }, [initialBranch])
+
+  const mergePr = async (pr: PullRequest) => {
+    const v = await ui.ask({
+      title: `Merge #${pr.number}`,
+      message: `${pr.title}\n${pr.sourceBranch} → ${pr.targetBranch}`,
+      fields: [
+        {
+          name: 'method',
+          label: 'Merge method',
+          type: 'select',
+          value: 'merge',
+          options: [
+            { value: 'merge', label: 'Create a merge commit' },
+            { value: 'squash', label: 'Squash and merge' },
+            ...(provider?.kind === 'github' ? [{ value: 'rebase', label: 'Rebase and merge' }] : [])
+          ]
+        },
+        { name: 'del', label: `Delete ${pr.sourceBranch} on the server after merging`, type: 'checkbox', value: !pr.fromFork }
+      ],
+      okLabel: 'Merge'
+    })
+    if (!v) return
+    const ok = await actions.run(`Merging #${pr.number}`, () =>
+      api.mergePullRequest(repo, remote, pr, v.method as MergeMethod, !!v.del)
+    )
+    if (ok) load()
+  }
 
   if (providers.length === 0) {
     return (
@@ -127,6 +157,9 @@ export function PullRequests({ repo, data, actions, initialBranch, onSettings }:
                 }
               >
                 Check out
+              </button>
+              <button className="small primary" disabled={pr.draft} title={pr.draft ? 'Draft: mark it ready first' : undefined} onClick={() => mergePr(pr)}>
+                Merge…
               </button>
             </div>
           </div>

@@ -5,9 +5,11 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { readFile, rm } from 'node:fs/promises'
-import { basename, isAbsolute, join, resolve } from 'node:path'
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import type {
+  AutoStashMode,
+  BlameLine,
   Branch,
   Commit,
   CommitDetails,
@@ -17,7 +19,9 @@ import type {
   RepoStatus,
   ResetMode,
   Stash,
-  Tag
+  Tag,
+  FileHistoryEntry,
+  Worktree
 } from '../shared/types'
 
 const FS = '\x1f' // field separator
@@ -40,6 +44,24 @@ interface RunOptions {
   input?: string
   /** exit codes treated as success (default [0]) */
   okCodes?: number[]
+  /** extra environment (credentials for network commands) */
+  env?: Record<string, string>
+}
+
+/**
+ * Supplies credentials for commands that talk to a remote. Set by the main
+ * process (see main/auth.ts); tests leave it unset and use system credentials.
+ */
+type AuthResolver = (repo: string, remote: string | null) => Promise<Record<string, string>>
+let authResolver: AuthResolver = async () => ({})
+export function setAuthResolver(fn: AuthResolver) {
+  authResolver = fn
+}
+
+/** Run a command that contacts `remote` (null = all remotes) with the repo's account credentials. */
+async function net(repo: string, args: string[], remote: string | null, opts: RunOptions = {}) {
+  const env = await authResolver(repo, remote)
+  return runFull(repo, args, { ...opts, env: { ...env, ...opts.env } })
 }
 
 export function run(repo: string, args: string[], opts: RunOptions = {}): Promise<string> {
@@ -62,7 +84,8 @@ export function runFull(
         GIT_EDITOR: ':',
         GIT_MERGE_AUTOEDIT: 'no',
         LC_ALL: 'C',
-        LANG: 'C'
+        LANG: 'C',
+        ...opts.env
       }
     })
     const out: Buffer[] = []
@@ -104,12 +127,18 @@ export async function init(path: string): Promise<void> {
   await run(path, ['init'])
 }
 
-export async function clone(url: string, parentDir: string): Promise<string> {
-  const name = basename(url.replace(/\/+$/, '').replace(/\.git$/, '')).replace(/[:]/g, '') || 'repo'
-  const target = join(parentDir, name)
-  if (existsSync(target)) throw new Error(`Folder already exists: ${target}`)
-  await run(parentDir, ['clone', '--progress', url, target])
+/** Clone into `target`, creating parent folders. `target` must not exist or be empty. */
+export async function clone(url: string, target: string, env: Record<string, string> = {}): Promise<string> {
+  if (existsSync(target) && (await readdir(target)).length > 0) throw new Error(`Folder is not empty: ${target}`)
+  const parent = dirname(target)
+  await mkdir(parent, { recursive: true })
+  await runFull(parent, ['clone', '--progress', url, target], { env })
   return target
+}
+
+/** Folder name git would use for a clone URL. */
+export function repoNameFromUrl(url: string): string {
+  return basename(url.trim().replace(/\/+$/, '').replace(/\.git$/, '')).replace(/^.*:/, '') || 'repo'
 }
 
 async function hasHead(repo: string): Promise<boolean> {
@@ -325,6 +354,7 @@ export async function branches(repo: string): Promise<Branch[]> {
     '%(HEAD)',
     '%(upstream:short)',
     '%(upstream:track,nobracket)',
+    '%(worktreepath)',
     '%(contents:subject)'
   ].join(FS)
   const [out, rems] = await Promise.all([
@@ -335,7 +365,7 @@ export async function branches(repo: string): Promise<Branch[]> {
   const list: Branch[] = []
   for (const line of out.split('\n')) {
     if (!line) continue
-    const [ref, hash, head, upstream, track, subject] = line.split(FS)
+    const [ref, hash, head, upstream, track, wt, subject] = line.split(FS)
     if (ref.startsWith('refs/heads/')) {
       const name = ref.slice('refs/heads/'.length)
       const ahead = /ahead (\d+)/.exec(track)
@@ -349,7 +379,8 @@ export async function branches(repo: string): Promise<Branch[]> {
         upstream: upstream || null,
         ahead: ahead ? Number(ahead[1]) : 0,
         behind: behind ? Number(behind[1]) : 0,
-        subject
+        subject,
+        worktreePath: wt ? resolve(wt) : null
       })
     } else {
       const name = ref.slice('refs/remotes/'.length)
@@ -364,7 +395,8 @@ export async function branches(repo: string): Promise<Branch[]> {
         upstream: null,
         ahead: 0,
         behind: 0,
-        subject
+        subject,
+        worktreePath: null
       })
     }
   }
@@ -451,18 +483,87 @@ export async function commit(repo: string, message: string, amend: boolean): Pro
 
 // ---------------------------------------------------------------- branches & history
 
-export async function checkout(repo: string, ref: string): Promise<void> {
-  await run(repo, ['checkout', ref, '--'])
+const AUTOSTASH_TAG = (branch: string) => `[squidgit:${branch}]`
+
+/**
+ * Switch branches the way GitKraken does when there are local changes:
+ *  - carry: stash, switch, re-apply the stash on the new branch
+ *  - keep:  stash and leave the changes "parked" on the old branch; when you come
+ *           back to that branch later the parked changes are re-applied automatically
+ *  - off:   plain git checkout (git refuses if changes would be overwritten)
+ */
+export async function switchWithAutostash(
+  repo: string,
+  mode: AutoStashMode,
+  doSwitch: () => Promise<unknown>
+): Promise<string> {
+  const before = await status(repo)
+  const from = before.branch ?? before.head?.slice(0, 7) ?? 'HEAD'
+  const dirty = before.files.some((f) => !f.untracked)
+  const notes: string[] = []
+
+  let stashed = false
+  if (mode !== 'off' && dirty) {
+    await run(repo, ['stash', 'push', '-m', `Auto-stash ${AUTOSTASH_TAG(from)}`])
+    stashed = true
+  }
+  try {
+    await doSwitch()
+  } catch (e) {
+    if (stashed) await run(repo, ['stash', 'pop']).catch(() => {})
+    throw e
+  }
+
+  const after = await status(repo)
+  const to = after.branch ?? after.head?.slice(0, 7) ?? 'HEAD'
+  if (stashed && mode === 'carry') {
+    try {
+      await run(repo, ['stash', 'pop'])
+      notes.push('Your uncommitted changes came with you.')
+    } catch {
+      notes.push('Your changes conflicted with this branch. They are in the working tree with conflict markers and still saved in the stash list.')
+    }
+  } else if (stashed && mode === 'keep') {
+    notes.push(`Your changes were parked on ${from}. They come back when you switch to ${from} again.`)
+  }
+
+  // "keep" mode: re-apply changes previously parked on the branch we arrived at
+  if (mode === 'keep') {
+    const parked = (await stashes(repo)).find((s) => s.message.endsWith(AUTOSTASH_TAG(to)))
+    const clean = !(await status(repo)).files.some((f) => !f.untracked)
+    if (parked && clean) {
+      try {
+        await run(repo, ['stash', 'pop', `stash@{${parked.index}}`])
+        notes.push(`Restored the changes you parked on ${to}.`)
+      } catch {
+        notes.push(`Could not restore parked changes on ${to} cleanly; they remain in the stash list.`)
+      }
+    }
+  }
+  return [`Switched to ${to}.`, ...notes].join(' ')
 }
 
-export async function checkoutRemoteBranch(repo: string, remoteBranch: string, localName: string): Promise<void> {
+export async function checkout(repo: string, ref: string, mode: AutoStashMode = 'off'): Promise<string> {
+  return switchWithAutostash(repo, mode, () => run(repo, ['checkout', ref, '--']))
+}
+
+export async function checkoutRemoteBranch(
+  repo: string,
+  remoteBranch: string,
+  localName: string,
+  mode: AutoStashMode = 'off'
+): Promise<string> {
   const exists = await run(repo, ['rev-parse', '--verify', '-q', `refs/heads/${localName}`], { okCodes: [0, 1] })
-  if (exists.trim()) await run(repo, ['checkout', localName, '--'])
-  else await run(repo, ['checkout', '-b', localName, '--track', remoteBranch])
+  return switchWithAutostash(repo, mode, () =>
+    exists.trim()
+      ? run(repo, ['checkout', localName, '--'])
+      : run(repo, ['checkout', '-b', localName, '--track', remoteBranch])
+  )
 }
 
 export async function createBranch(repo: string, name: string, startPoint: string, doCheckout: boolean) {
   await run(repo, ['check-ref-format', '--branch', name])
+  // git carries local changes into a brand-new branch by itself; no stash needed
   if (doCheckout) await run(repo, ['checkout', '-b', name, startPoint])
   else await run(repo, ['branch', name, startPoint])
 }
@@ -472,7 +573,7 @@ export async function deleteBranch(repo: string, name: string, force: boolean) {
 }
 
 export async function deleteRemoteBranch(repo: string, remote: string, branch: string) {
-  await run(repo, ['push', remote, '--delete', branch])
+  return outputOf(repo, ['push', remote, '--delete', branch], remote)
 }
 
 export async function renameBranch(repo: string, oldName: string, newName: string) {
@@ -483,11 +584,16 @@ export async function setUpstream(repo: string, branch: string, upstream: string
   await run(repo, ['branch', `--set-upstream-to=${upstream}`, branch])
 }
 
+/** Move a branch that is not checked out to point at `ref` (GitKraken "reset branch to here"). */
+export async function moveBranch(repo: string, branch: string, ref: string) {
+  await run(repo, ['branch', '-f', branch, ref])
+}
+
 /** Run an operation that may stop on conflicts. Conflicts are not an error. */
-async function mayConflict(repo: string, args: string[]): Promise<string> {
+async function mayConflict(repo: string, args: string[], remote?: string | null): Promise<string> {
   try {
-    const r = await runFull(repo, args)
-    return (r.stdout + r.stderr).trim()
+    const r = remote !== undefined ? await net(repo, args, remote) : await runFull(repo, args)
+    return (r.stdout + r.stderr).trim() || 'Done'
   } catch (e) {
     const op = await currentOperation(repo)
     if (op) return `Stopped with conflicts during ${op}. Resolve them, stage the files, then Continue (or Abort).`
@@ -495,30 +601,41 @@ async function mayConflict(repo: string, args: string[]): Promise<string> {
   }
 }
 
-export function merge(repo: string, ref: string, noFastForward: boolean) {
-  return mayConflict(repo, ['merge', ...(noFastForward ? ['--no-ff'] : []), '--no-edit', ref])
+const autostashFlag = (mode: AutoStashMode) => (mode === 'off' ? [] : ['--autostash'])
+
+export function merge(repo: string, ref: string, noFastForward: boolean, mode: AutoStashMode = 'off') {
+  return mayConflict(repo, ['merge', ...autostashFlag(mode), ...(noFastForward ? ['--no-ff'] : []), '--no-edit', ref])
 }
 
-export function rebase(repo: string, onto: string) {
-  return mayConflict(repo, ['rebase', onto])
+export function rebase(repo: string, onto: string, mode: AutoStashMode = 'off') {
+  return mayConflict(repo, ['rebase', ...autostashFlag(mode), onto])
 }
 
 async function parentCount(repo: string, hash: string): Promise<number> {
   return (await run(repo, ['rev-list', '--parents', '-n1', hash])).trim().split(' ').length - 1
 }
 
-export async function cherryPick(repo: string, hash: string) {
-  const m = (await parentCount(repo, hash)) > 1 ? ['-m', '1'] : []
-  return mayConflict(repo, ['cherry-pick', ...m, hash])
+/** Cherry-pick one or more commits, in the order given. Merge commits use their first parent. */
+export async function cherryPick(repo: string, hashes: string[]) {
+  const merges = await Promise.all(hashes.map((h) => parentCount(repo, h)))
+  if (merges.some((n) => n > 1) && hashes.length > 1)
+    throw new Error('Cherry-pick merge commits one at a time.')
+  const m = merges[0] > 1 ? ['-m', '1'] : []
+  return mayConflict(repo, ['cherry-pick', ...m, ...hashes])
 }
 
-export async function revert(repo: string, hash: string) {
-  const m = (await parentCount(repo, hash)) > 1 ? ['-m', '1'] : []
-  return mayConflict(repo, ['revert', '--no-edit', ...m, hash])
+/** Revert one or more commits (newest first is the natural order). */
+export async function revert(repo: string, hashes: string[]) {
+  const merges = await Promise.all(hashes.map((h) => parentCount(repo, h)))
+  if (merges.some((n) => n > 1) && hashes.length > 1) throw new Error('Revert merge commits one at a time.')
+  const m = merges[0] > 1 ? ['-m', '1'] : []
+  return mayConflict(repo, ['revert', '--no-edit', ...m, ...hashes])
 }
 
 export async function reset(repo: string, ref: string, mode: ResetMode) {
   await run(repo, ['reset', `--${mode}`, ref])
+  const head = (await run(repo, ['log', '-1', '--format=%h %s'])).trim()
+  return `Reset (${mode}) to ${head}`
 }
 
 export async function continueOperation(repo: string): Promise<string> {
@@ -544,25 +661,34 @@ export async function abortOperation(repo: string): Promise<void> {
 
 // ---------------------------------------------------------------- remotes
 
-async function outputOf(repo: string, args: string[]): Promise<string> {
-  const r = await runFull(repo, args)
+async function outputOf(repo: string, args: string[], remote: string | null): Promise<string> {
+  const r = await net(repo, args, remote)
   return (r.stdout + '\n' + r.stderr).trim() || 'Done'
 }
 
 export function fetch(repo: string, remote: string | null, prune: boolean) {
-  return outputOf(repo, ['fetch', ...(prune ? ['--prune'] : []), remote ?? '--all'])
+  return outputOf(repo, ['fetch', ...(prune ? ['--prune'] : []), remote ?? '--all'], remote)
 }
 
-export function pull(repo: string, remote: string, branch: string, rebaseMode: boolean) {
-  return mayConflict(repo, ['pull', rebaseMode ? '--rebase' : '--no-rebase', remote, branch])
+export function pull(repo: string, remote: string, branch: string, rebaseMode: boolean, mode: AutoStashMode = 'off') {
+  return mayConflict(
+    repo,
+    ['pull', rebaseMode ? '--rebase' : '--no-rebase', ...autostashFlag(mode), remote, branch],
+    remote
+  )
 }
 
-export function push(repo: string, remote: string, branch: string, opts: { force: boolean; setUpstream: boolean }) {
+export function push(
+  repo: string,
+  remote: string,
+  branch: string,
+  opts: { force: boolean; setUpstream: boolean; remoteBranch?: string }
+) {
   const args = ['push']
   if (opts.force) args.push('--force-with-lease')
   if (opts.setUpstream) args.push('-u')
-  args.push(remote, `refs/heads/${branch}:refs/heads/${branch}`)
-  return outputOf(repo, args)
+  args.push(remote, `refs/heads/${branch}:refs/heads/${opts.remoteBranch || branch}`)
+  return outputOf(repo, args, remote)
 }
 
 export const addRemote = (repo: string, name: string, url: string) => run(repo, ['remote', 'add', name, url]).then(() => {})
@@ -595,10 +721,184 @@ export async function createTag(repo: string, name: string, ref: string, message
 
 export const deleteTag = (repo: string, name: string) => run(repo, ['tag', '-d', name]).then(() => {})
 export const pushTag = (repo: string, remote: string, name: string) =>
-  outputOf(repo, ['push', remote, `refs/tags/${name}`])
+  outputOf(repo, ['push', remote, `refs/tags/${name}`], remote)
 
 /** Fetch a PR/MR head into a local branch and check it out. */
-export async function fetchAndCheckout(repo: string, remote: string, refspecSrc: string, localName: string) {
-  await run(repo, ['fetch', remote, `+${refspecSrc}:refs/heads/${localName}`])
-  await run(repo, ['checkout', localName, '--'])
+export async function fetchAndCheckout(
+  repo: string,
+  remote: string,
+  refspecSrc: string,
+  localName: string,
+  mode: AutoStashMode = 'off'
+) {
+  await net(repo, ['fetch', remote, `+${refspecSrc}:refs/heads/${localName}`], remote)
+  return checkout(repo, localName, mode)
+}
+
+// ---------------------------------------------------------------- worktrees
+
+export async function worktrees(repo: string): Promise<Worktree[]> {
+  const out = await run(repo, ['worktree', 'list', '--porcelain'])
+  const here = resolve(await repoRoot(repo))
+  const list: Worktree[] = []
+  for (const block of out.split('\n\n')) {
+    const lines = block.split('\n').filter(Boolean)
+    if (!lines.length) continue
+    const wt: Worktree = { path: '', head: '', branch: null, main: list.length === 0, current: false, locked: false, prunable: false }
+    for (const l of lines) {
+      if (l.startsWith('worktree ')) wt.path = resolve(l.slice(9))
+      else if (l.startsWith('HEAD ')) wt.head = l.slice(5)
+      else if (l.startsWith('branch ')) wt.branch = l.slice(7).replace(/^refs\/heads\//, '')
+      else if (l === 'locked' || l.startsWith('locked ')) wt.locked = true
+      else if (l === 'prunable' || l.startsWith('prunable ')) wt.prunable = true
+    }
+    if (lines.includes('bare')) continue
+    wt.current = wt.path === here
+    list.push(wt)
+  }
+  return list
+}
+
+/**
+ * Add a worktree. `branch` is either a new branch (created from `startPoint`),
+ * an existing local branch, or a remote branch like "origin/feature" (a local
+ * tracking branch with the short name is created).
+ */
+export async function addWorktree(
+  repo: string,
+  path: string,
+  opts: { branch: string; newBranch: boolean; startPoint: string }
+): Promise<string> {
+  await mkdir(dirname(path), { recursive: true })
+  if (opts.newBranch) {
+    await run(repo, ['check-ref-format', '--branch', opts.branch])
+    await run(repo, ['worktree', 'add', '-b', opts.branch, path, opts.startPoint || 'HEAD'])
+  } else {
+    const local = await run(repo, ['rev-parse', '--verify', '-q', `refs/heads/${opts.branch}`], { okCodes: [0, 1] })
+    const remote = local.trim()
+      ? ''
+      : await run(repo, ['rev-parse', '--verify', '-q', `refs/remotes/${opts.branch}`], { okCodes: [0, 1] })
+    if (local.trim()) await run(repo, ['worktree', 'add', path, opts.branch])
+    else if (remote.trim()) {
+      const short = opts.branch.split('/').slice(1).join('/')
+      await run(repo, ['worktree', 'add', '--track', '-b', short, path, opts.branch])
+    } else throw new Error(`Branch not found: ${opts.branch}`)
+  }
+  return resolve(path)
+}
+
+export async function removeWorktree(repo: string, path: string, force: boolean) {
+  await run(repo, ['worktree', 'remove', ...(force ? ['--force', '--force'] : []), path])
+}
+
+export async function lockWorktree(repo: string, path: string, lock: boolean) {
+  await run(repo, ['worktree', lock ? 'lock' : 'unlock', path])
+}
+
+export async function pruneWorktrees(repo: string) {
+  const r = await runFull(repo, ['worktree', 'prune', '-v'])
+  return (r.stdout + r.stderr).trim() || 'Nothing to prune'
+}
+
+// ---------------------------------------------------------------- detective mode
+
+/** Every commit that touched `path`, following renames. */
+export async function fileHistory(repo: string, path: string, limit: number): Promise<FileHistoryEntry[]> {
+  const out = await run(repo, [
+    'log',
+    '--follow',
+    '-M',
+    `-n${limit}`,
+    `--format=${RS}${LOG_FORMAT.slice(0, -1)}`,
+    '--name-status',
+    '-z',
+    '--',
+    path
+  ])
+  const entries: FileHistoryEntry[] = []
+  for (const rec of out.split(RS)) {
+    if (!rec.trim()) continue
+    // header ends at the first NUL-or-newline after the subject; name-status follows
+    const nl = rec.indexOf('\n')
+    const header = nl >= 0 ? rec.slice(0, nl) : rec
+    const rest = nl >= 0 ? rec.slice(nl + 1) : ''
+    const commit = parseCommit(header.replace(/\0$/, ''))
+    const parts = rest.split('\0').filter((p) => p.trim() !== '')
+    let status = 'M'
+    let filePath = path
+    let oldPath: string | undefined
+    if (parts.length) {
+      status = parts[0].trim()[0]
+      if ((status === 'R' || status === 'C') && parts.length >= 3) {
+        oldPath = parts[1]
+        filePath = parts[2]
+      } else if (parts[1]) filePath = parts[1]
+    }
+    entries.push({ commit, path: filePath, oldPath, status })
+  }
+  return entries
+}
+
+export async function blame(repo: string, path: string, rev: string | null): Promise<BlameLine[]> {
+  const out = await run(repo, ['blame', '--porcelain', '-M', '-C', ...(rev ? [rev] : []), '--', path])
+  const meta = new Map<string, { author: string; date: number; summary: string }>()
+  const lines: BlameLine[] = []
+  const rows = out.split('\n')
+  let i = 0
+  let prevHash = ''
+  while (i < rows.length) {
+    const head = /^([0-9a-f]{40}) \d+ (\d+)/.exec(rows[i])
+    if (!head) {
+      i++
+      continue
+    }
+    const hash = head[1]
+    const lineNo = Number(head[2])
+    const info = meta.get(hash) ?? { author: '', date: 0, summary: '' }
+    i++
+    while (i < rows.length && !rows[i].startsWith('\t')) {
+      const r = rows[i]
+      if (r.startsWith('author ')) info.author = r.slice(7)
+      else if (r.startsWith('author-time ')) info.date = Number(r.slice(12))
+      else if (r.startsWith('summary ')) info.summary = r.slice(8)
+      i++
+    }
+    meta.set(hash, info)
+    const text = (rows[i] ?? '\t').slice(1)
+    i++
+    lines.push({ line: lineNo, text, hash, ...info, groupStart: hash !== prevHash })
+    prevHash = hash
+  }
+  return lines
+}
+
+export async function fileAt(repo: string, rev: string, path: string): Promise<string> {
+  return run(repo, ['show', `${rev}:${path}`])
+}
+
+/** "Pickaxe": commits where the number of occurrences of `text` changed (-S), or a regex matched a changed line (-G). */
+export async function searchChanges(
+  repo: string,
+  text: string,
+  regex: boolean,
+  path: string | null,
+  limit: number
+): Promise<Commit[]> {
+  if (!text) return []
+  const out = await run(repo, [
+    'log',
+    '--branches',
+    '--remotes',
+    '--tags',
+    ...((await hasHead(repo)) ? ['HEAD'] : []),
+    regex ? `-G${text}` : `-S${text}`,
+    `-n${limit}`,
+    `--format=${LOG_FORMAT}`,
+    ...(path ? ['--', path] : [])
+  ])
+  return out
+    .split(RS)
+    .map((r) => r.replace(/^\n/, ''))
+    .filter((r) => r.length > 0)
+    .map(parseCommit)
 }

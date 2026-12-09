@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { CommitDetails } from '@shared/types'
 import { api, copy, fullDate } from '../lib/repo'
-import { errorText } from '../lib/ui'
-import type { OpenDiff, Selection } from './RepoView'
+import { errorText, useUi } from '../lib/ui'
+import type { Investigate, OpenDiff, Selection } from './RepoView'
 
 interface Props {
   repo: string
@@ -10,9 +10,11 @@ interface Props {
   activePath?: string
   onOpenDiff: (d: OpenDiff) => void
   onSelect: (s: Selection) => void
+  onInvestigate: Investigate
 }
 
-export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect }: Props) {
+export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onInvestigate }: Props) {
+  const ui = useUi()
   const [d, setD] = useState<CommitDetails | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
@@ -72,6 +74,14 @@ export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect }: Pr
             className={`file ${activePath === f.path ? 'active' : ''}`}
             title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
             onClick={() => onOpenDiff({ req: { path: f.path, oldPath: f.oldPath, commit: c.hash }, mode: 'commit' })}
+            onContextMenu={(e) =>
+              ui.menu(e, [
+                { label: '🔍 File history', onClick: () => onInvestigate(f.path, 'history', c.hash) },
+                { label: 'Blame at this commit', onClick: () => onInvestigate(f.path, 'blame', c.hash), disabled: f.status === 'D' },
+                { separator: true },
+                { label: 'Copy path', onClick: () => navigator.clipboard.writeText(f.path) }
+              ])
+            }
           >
             <span className={`fstat s-${f.status}`}>{f.status}</span>
             <span className="fpath">

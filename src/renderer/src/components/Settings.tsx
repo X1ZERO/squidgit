@@ -1,101 +1,245 @@
 import { useEffect, useState } from 'react'
-import type { Account, ProviderKind } from '@shared/types'
+import type { Account, AccountInput, Prefs, ProviderKind } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
 
-export function Settings({ onClose }: { onClose: () => void }) {
+const EMPTY: AccountInput = {
+  label: '',
+  host: 'github.com',
+  kind: 'github',
+  username: '',
+  token: '',
+  sshKeyPath: '',
+  name: '',
+  email: ''
+}
+
+const KIND_LABEL: Record<ProviderKind, string> = { github: 'GitHub', gitlab: 'GitLab', other: 'Other git host' }
+
+export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
   const ui = useUi()
+  const [tab, setTab] = useState<'accounts' | 'prefs'>('accounts')
   const [accounts, setAccounts] = useState<Account[]>([])
-  const [host, setHost] = useState('github.com')
-  const [kind, setKind] = useState<ProviderKind>('github')
-  const [token, setToken] = useState('')
+  const [form, setForm] = useState<AccountInput | null>(null)
+  const [prefs, setPrefs] = useState<Prefs | null>(null)
 
   const load = () => api.accounts().then(setAccounts)
   useEffect(() => {
     load()
+    api.prefs().then(setPrefs)
   }, [])
 
   const save = async () => {
-    if (!host.trim() || !token.trim()) return ui.toast('Host and token are required', 'error')
+    if (!form) return
+    if (!form.host.trim()) return ui.toast('Host is required', 'error')
+    if (!form.id && !form.token.trim() && !form.sshKeyPath.trim())
+      return ui.toast('Add a token (HTTPS + pull requests) and/or an SSH key', 'error')
     try {
-      await api.saveAccount(host, kind, token)
-      setToken('')
-      ui.toast(`Saved token for ${host}`)
+      await api.saveAccount(form)
+      ui.toast(`Saved ${form.label || form.host}`)
+      setForm(null)
       load()
     } catch (e) {
       ui.toast(errorText(e), 'error')
     }
   }
 
+  const updatePrefs = async (p: Partial<Prefs>) => setPrefs(await api.setPrefs(p))
+
+  const tokenUrl =
+    form?.kind === 'github'
+      ? `https://${form.host === 'github.com' ? 'github.com' : form.host}/settings/tokens`
+      : `https://${form?.host || 'gitlab.com'}/-/user_settings/personal_access_tokens`
+
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog wide">
-        <h3>Accounts</h3>
-        <p className="muted small">
-          Tokens are encrypted with your OS keychain and used only for pull/merge requests. Push and pull keep using your
-          normal git credentials (SSH keys or the system credential manager).
-        </p>
-        {accounts.length === 0 && <p className="muted">No accounts yet.</p>}
-        <ul className="accounts">
-          {accounts.map((a) => (
-            <li key={a.host}>
-              <span className={`badge ${a.kind}`}>{a.kind === 'github' ? 'GitHub' : 'GitLab'}</span>
-              <b>{a.host}</b>
-              <button className="small danger" onClick={() => api.removeAccount(a.host).then(load)}>
-                Remove
+      <div className="dialog wide settings">
+        <div className="settings-head">
+          <h3>Settings</h3>
+          <div className="seg">
+            <button className={tab === 'accounts' ? 'on' : ''} onClick={() => setTab('accounts')}>
+              Accounts
+            </button>
+            <button className={tab === 'prefs' ? 'on' : ''} onClick={() => setTab('prefs')}>
+              Preferences
+            </button>
+          </div>
+        </div>
+
+        {tab === 'accounts' && !form && (
+          <>
+            <p className="muted small">
+              Add as many accounts as you need, even several for the same host (for example a personal and a work
+              GitHub). Each repo uses one account per host: pick it from the chip next to a remote in the sidebar. With
+              only one account for a host, it's used automatically. Tokens are encrypted with your OS keychain.
+            </p>
+            {accounts.length === 0 && <p className="muted">No accounts yet. Git uses your system credentials.</p>}
+            <ul className="accounts">
+              {accounts.map((a) => (
+                <li key={a.id}>
+                  <span className={`badge ${a.kind}`}>{KIND_LABEL[a.kind]}</span>
+                  <div className="acc-info">
+                    <b>{a.label}</b>
+                    <span className="muted small">
+                      {a.username ? `${a.username} @ ` : ''}
+                      {a.host}
+                      {a.hasToken && ' · token'}
+                      {a.sshKeyPath && ' · ssh key'}
+                      {a.email && ` · commits as ${a.name || ''} <${a.email}>`}
+                    </span>
+                  </div>
+                  <button className="small" onClick={() => setForm({ ...a, token: '' })}>
+                    Edit
+                  </button>
+                  <button
+                    className="small danger"
+                    onClick={async () => {
+                      if (await ui.confirm(`Remove ${a.label}?`, 'Repos using it fall back to system credentials.', 'Remove', true)) {
+                        await api.removeAccount(a.id)
+                        load()
+                      }
+                    }}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="dialog-buttons">
+              <button className="primary" onClick={() => setForm({ ...EMPTY })}>
+                + Add account
               </button>
-            </li>
-          ))}
-        </ul>
-        <h4>Add / replace</h4>
-        <div className="row-fields">
-          <label className="field">
-            <span>Type</span>
-            <select
-              value={kind}
-              onChange={(e) => {
-                const k = e.target.value as ProviderKind
-                setKind(k)
-                if (k === 'github' && host === 'gitlab.com') setHost('github.com')
-                if (k === 'gitlab' && host === 'github.com') setHost('gitlab.com')
-              }}
-            >
-              <option value="github">GitHub</option>
-              <option value="gitlab">GitLab (cloud or self-hosted)</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Host</span>
-            <input value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} />
-          </label>
-        </div>
-        <label className="field">
-          <span>
-            Personal access token{' '}
-            <span className="muted small">
-              {kind === 'github' ? '(scope: repo, or fine-grained with Pull requests: write)' : '(scope: api)'}
-            </span>
-          </span>
-          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} spellCheck={false} />
-        </label>
-        <div className="dialog-buttons">
-          <button
-            onClick={() =>
-              api.openExternal(
-                kind === 'github'
-                  ? 'https://github.com/settings/tokens'
-                  : `https://${host || 'gitlab.com'}/-/user_settings/personal_access_tokens`
-              )
-            }
-          >
-            Create token…
-          </button>
-          <span style={{ flex: 1 }} />
-          <button onClick={onClose}>Close</button>
-          <button className="primary" onClick={save}>
-            Save
-          </button>
-        </div>
+              <span style={{ flex: 1 }} />
+              <button onClick={onClose}>Close</button>
+            </div>
+          </>
+        )}
+
+        {tab === 'accounts' && form && (
+          <>
+            <h4>{form.id ? `Edit ${form.label}` : 'New account'}</h4>
+            <div className="row-fields">
+              <label className="field">
+                <span>Type</span>
+                <select
+                  value={form.kind}
+                  onChange={(e) => {
+                    const kind = e.target.value as ProviderKind
+                    const host =
+                      kind === 'github' && form.host === 'gitlab.com'
+                        ? 'github.com'
+                        : kind === 'gitlab' && form.host === 'github.com'
+                          ? 'gitlab.com'
+                          : form.host
+                    setForm({ ...form, kind, host })
+                  }}
+                >
+                  <option value="github">GitHub</option>
+                  <option value="gitlab">GitLab (cloud or self-hosted)</option>
+                  <option value="other">Other (Bitbucket, Gitea, …)</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Host</span>
+                <input value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} spellCheck={false} />
+              </label>
+            </div>
+            <div className="row-fields">
+              <label className="field">
+                <span>Label</span>
+                <input placeholder="Work GitHub" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>Username</span>
+                <input placeholder="optional" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} spellCheck={false} />
+              </label>
+            </div>
+            <label className="field">
+              <span>
+                Personal access token {form.id && <span className="muted small">(leave empty to keep the current one)</span>}
+                {form.kind !== 'other' && (
+                  <>
+                    {' '}
+                    · <a onClick={() => api.openExternal(tokenUrl)}>create one</a>{' '}
+                    <span className="muted small">{form.kind === 'github' ? '(scope: repo)' : '(scope: api)'}</span>
+                  </>
+                )}
+              </span>
+              <input type="password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} spellCheck={false} />
+            </label>
+            <label className="field">
+              <span>SSH private key (optional, for git@ remotes)</span>
+              <div className="inline">
+                <input placeholder="~/.ssh/id_ed25519_work" value={form.sshKeyPath} onChange={(e) => setForm({ ...form, sshKeyPath: e.target.value })} spellCheck={false} />
+                <button
+                  onClick={async () => {
+                    const f = await api.pickFile()
+                    if (f) setForm({ ...form, sshKeyPath: f })
+                  }}
+                >
+                  Browse…
+                </button>
+              </div>
+            </label>
+            <div className="row-fields">
+              <label className="field">
+                <span>Commit name (optional)</span>
+                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>Commit email (optional)</span>
+                <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} spellCheck={false} />
+              </label>
+            </div>
+            <p className="muted small">
+              The commit name and email are written to a repo's own git config when you pick this account for it, so
+              work commits never use your personal email.
+            </p>
+            <div className="dialog-buttons">
+              <button onClick={() => setForm(null)}>Back</button>
+              <button className="primary" onClick={save}>
+                Save account
+              </button>
+            </div>
+          </>
+        )}
+
+        {tab === 'prefs' && prefs && (
+          <>
+            <label className="field">
+              <span>When switching branches with uncommitted changes</span>
+              <select value={prefs.autoStash} onChange={(e) => updatePrefs({ autoStash: e.target.value as Prefs['autoStash'] })}>
+                <option value="carry">Auto-stash and bring changes along (GitKraken style)</option>
+                <option value="keep">Auto-stash and park changes on the old branch, restore when I return</option>
+                <option value="off">Do nothing (plain git: refuse if files would be overwritten)</option>
+              </select>
+            </label>
+            <p className="muted small">
+              Pull, merge and rebase also use git's <code>--autostash</code> unless this is off.
+            </p>
+            <label className="field">
+              <span>Default clone folder</span>
+              <div className="inline">
+                <input value={prefs.cloneDir} onChange={(e) => setPrefs({ ...prefs, cloneDir: e.target.value })} onBlur={() => updatePrefs({ cloneDir: prefs.cloneDir })} spellCheck={false} />
+                <button
+                  onClick={async () => {
+                    const d = await api.pickFolder(prefs.cloneDir)
+                    if (d) updatePrefs({ cloneDir: d })
+                  }}
+                >
+                  Browse…
+                </button>
+              </div>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={prefs.cloneByOwner} onChange={(e) => updatePrefs({ cloneByOwner: e.target.checked })} />
+              Organize clones by host and owner (…/github.com/owner/repo)
+            </label>
+            <div className="dialog-buttons">
+              <button onClick={onClose}>Close</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

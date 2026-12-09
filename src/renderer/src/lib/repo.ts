@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Branch, Commit, Remote, RemoteProvider, RepoStatus, Stash, Tag } from '@shared/types'
+import type { Account, Branch, Commit, Prefs, Remote, RemoteProvider, RepoAccount, RepoStatus, Stash, Tag, Worktree } from '@shared/types'
 
 export interface RepoData {
   commits: Commit[]
@@ -9,6 +9,10 @@ export interface RepoData {
   stashes: Stash[]
   tags: Tag[]
   providers: RemoteProvider[]
+  worktrees: Worktree[]
+  repoAccounts: RepoAccount[]
+  accounts: Account[]
+  prefs: Prefs
 }
 
 export const api = window.api
@@ -21,16 +25,20 @@ export function useRepoData(repo: string, limit: number) {
 
   const load = useCallback(async () => {
     try {
-      const [commits, status, branches, remotes, stashes, tags, providers] = await Promise.all([
+      const [commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs] = await Promise.all([
         api.log(repo, limit),
         api.status(repo),
         api.branches(repo),
         api.remotes(repo),
         api.stashes(repo),
         api.tags(repo),
-        api.remoteProviders(repo)
+        api.remoteProviders(repo),
+        api.worktrees(repo).catch(() => []),
+        api.repoAccounts(repo),
+        api.accounts(),
+        api.prefs()
       ])
-      setData({ commits, status, branches, remotes, stashes, tags, providers })
+      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

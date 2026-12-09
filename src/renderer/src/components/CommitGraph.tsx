@@ -2,8 +2,8 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactElement } from 'r
 import { layoutGraph, type GraphRow } from '@shared/graph'
 import type { Commit } from '@shared/types'
 import type { Actions } from '../lib/actions'
-import { fullDate, laneColor, relativeTime, splitRemoteRef, type RepoData } from '../lib/repo'
-import { useUi, type MenuItem } from '../lib/ui'
+import { api, fullDate, laneColor, relativeTime, splitRemoteRef, type RepoData } from '../lib/repo'
+import { errorText, useUi, type MenuItem } from '../lib/ui'
 import type { Selection } from './RepoView'
 
 const ROW_H = 28
@@ -11,6 +11,7 @@ const LANE_W = 14
 const OVERSCAN = 12
 
 interface Props {
+  repo: string
   data: RepoData
   actions: Actions
   selection: Selection
@@ -36,12 +37,45 @@ function parseRefs(refs: string[], data: RepoData): Ref[] {
   return out
 }
 
-export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, onLoadMore }: Props) {
+export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadMore, onLoadMore }: Props) {
   const ui = useUi()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [height, setHeight] = useState(800)
   const [search, setSearch] = useState('')
+  const [searchMode, setSearchMode] = useState<'list' | 'changes'>('list')
+  const [pickPath, setPickPath] = useState('')
+  const [pickaxe, setPickaxe] = useState<{ hashes: Set<string>; busy: boolean; error?: string } | null>(null)
+  const anchor = useRef<number | null>(null)
+
+  // "Find text" from the Detective dialog
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ text: string; path: string }>).detail
+      setSearchMode('changes')
+      setPickPath(d.path)
+      setSearch(d.text)
+    }
+    window.addEventListener('squidgit:pickaxe', on)
+    return () => window.removeEventListener('squidgit:pickaxe', on)
+  }, [])
+
+  // pickaxe search runs in git (debounced)
+  useEffect(() => {
+    if (searchMode !== 'changes' || !search.trim()) {
+      setPickaxe(null)
+      return
+    }
+    setPickaxe((p) => ({ hashes: p?.hashes ?? new Set(), busy: true }))
+    const t = setTimeout(() => {
+      api
+        .searchChanges(repo, search, false, pickPath || null, 5000)
+        .then((cs) => setPickaxe({ hashes: new Set(cs.map((c) => c.hash)), busy: false }))
+        .catch((e) => setPickaxe({ hashes: new Set(), busy: false, error: errorText(e) }))
+    }, 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, searchMode, pickPath])
 
   const { rows, maxWidth } = useMemo(() => layoutGraph(data.commits), [data.commits])
   const hasWip = data.status.files.length > 0
@@ -49,6 +83,12 @@ export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, o
   const graphW = Math.max(2, Math.min(maxWidth, 24)) * LANE_W + 8
 
   const filtered = useMemo(() => {
+    if (searchMode === 'changes') {
+      if (!pickaxe) return null
+      const set = new Set<number>()
+      data.commits.forEach((c, i) => pickaxe.hashes.has(c.hash) && set.add(i))
+      return set
+    }
     if (!search.trim()) return null
     const q = search.toLowerCase()
     const set = new Set<number>()
@@ -62,7 +102,7 @@ export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, o
         set.add(i)
     })
     return set
-  }, [search, data.commits])
+  }, [search, searchMode, pickaxe, data.commits])
 
   useEffect(() => {
     const el = scroller.current
@@ -77,20 +117,34 @@ export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, o
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN)
   const last = Math.min(total, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN)
 
+  const multi = selection.kind === 'commits' ? new Set(selection.hashes) : null
+
   const commitMenu = (c: Commit): MenuItem[] => {
     const short = c.hash.slice(0, 7)
     const branch = data.status.branch ?? 'HEAD'
+    if (multi && multi.has(c.hash) && multi.size > 1) {
+      const cs = data.commits.filter((x) => multi.has(x.hash))
+      return [
+        { label: `Cherry-pick ${cs.length} commits onto ${branch}`, onClick: () => actions.cherryPick(cs) },
+        { label: `Revert ${cs.length} commits`, onClick: () => actions.revert(cs) },
+        { separator: true },
+        { label: 'Copy SHAs', onClick: () => actions.copy(cs.map((x) => x.hash).join('\n')) }
+      ]
+    }
     return [
       { label: 'Check out this commit (detached)', onClick: () => actions.checkout(c.hash) },
       { label: 'Create branch here…', onClick: () => actions.createBranch(c.hash, short) },
       { label: 'Create tag here…', onClick: () => actions.createTag(c.hash, short) },
       { separator: true },
-      { label: `Cherry-pick onto ${branch}`, onClick: () => actions.cherryPick(c) },
-      { label: 'Revert commit', onClick: () => actions.revert(c) },
+      { label: 'Create worktree here…', onClick: () => actions.addWorktree({ startPoint: c.hash }) },
+      { separator: true },
+      { label: `Cherry-pick onto ${branch}`, onClick: () => actions.cherryPick([c]) },
+      { label: 'Revert commit', onClick: () => actions.revert([c]) },
       { label: `Merge into ${branch}`, onClick: () => actions.merge(c.hash) },
       { label: `Rebase ${branch} onto this`, onClick: () => actions.rebase(c.hash) },
       { separator: true },
       { label: `Reset ${branch} to this commit…`, danger: true, onClick: () => actions.reset(c) },
+      { label: 'Reset another branch to this commit…', danger: true, onClick: () => actions.moveBranch(c) },
       { separator: true },
       { label: 'Copy SHA', onClick: () => actions.copy(c.hash) },
       { label: 'Copy message', onClick: () => actions.copy(c.subject) }
@@ -117,6 +171,8 @@ export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, o
       { label: 'Merge into current', onClick: () => actions.merge(r.target), disabled: isCurrent },
       { label: 'Rebase current onto', onClick: () => actions.rebase(r.target), disabled: isCurrent },
       { label: 'Push', onClick: () => actions.push(false, r.target), disabled: r.target === 'HEAD' },
+      { label: 'Push & set upstream…', onClick: () => actions.pushSetUpstream(r.target), disabled: r.target === 'HEAD' },
+      { label: 'Open in new worktree…', onClick: () => actions.addWorktree({ branch: r.target }), disabled: isCurrent || r.target === 'HEAD' },
       { label: 'Delete branch', danger: true, onClick: () => actions.deleteBranch(r.target), disabled: isCurrent }
     ]
   }
@@ -164,9 +220,25 @@ export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, o
     rowsOut.push(
       <div
         key={c.hash}
-        className={`grow ${selected ? 'selected' : ''} ${dim ? 'dim' : ''} ${c.hash === data.status.head ? 'is-head' : ''}`}
+        className={`grow ${selected || multi?.has(c.hash) ? 'selected' : ''} ${dim ? 'dim' : ''} ${c.hash === data.status.head ? 'is-head' : ''}`}
         style={{ top }}
-        onClick={() => onSelect({ kind: 'commit', hash: c.hash })}
+        onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+        onClick={(e) => {
+          const base =
+            selection.kind === 'commits' ? selection.hashes : selection.kind === 'commit' ? [selection.hash] : []
+          if (e.metaKey || e.ctrlKey) {
+            const next = base.includes(c.hash) ? base.filter((h) => h !== c.hash) : [...base, c.hash]
+            anchor.current = idx
+            if (next.length === 1) onSelect({ kind: 'commit', hash: next[0] })
+            else if (next.length > 1) onSelect({ kind: 'commits', hashes: next })
+          } else if (e.shiftKey && anchor.current !== null) {
+            const [a, b] = [Math.min(anchor.current, idx), Math.max(anchor.current, idx)]
+            onSelect({ kind: 'commits', hashes: data.commits.slice(a, b + 1).map((x) => x.hash) })
+          } else {
+            anchor.current = idx
+            onSelect({ kind: 'commit', hash: c.hash })
+          }
+        }}
         onContextMenu={(e) => ui.menu(e, commitMenu(c))}
       >
         <GraphCell row={row} width={graphW} merge={c.parents.length > 1} head={c.hash === data.status.head} />
@@ -212,13 +284,30 @@ export function CommitGraph({ data, actions, selection, onSelect, canLoadMore, o
           graph
         </div>
         <div className="gmsg muted small">
+          <div className="seg small-seg">
+            <button className={searchMode === 'list' ? 'on' : ''} onClick={() => setSearchMode('list')} title="Search message, author, SHA, refs">
+              Commits
+            </button>
+            <button className={searchMode === 'changes' ? 'on' : ''} onClick={() => setSearchMode('changes')} title="Find commits that added or removed this text (git log -S)">
+              🔍 Changes
+            </button>
+          </div>
           <input
             className="graph-search"
-            placeholder="Search commits (message, author, SHA, ref)…"
+            placeholder={searchMode === 'list' ? 'Search commits (message, author, SHA, ref)…' : 'Text that was added or removed…'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          {filtered && <span className="muted small">{filtered.size} match</span>}
+          {searchMode === 'changes' && (
+            <input className="graph-search path" placeholder="in path (optional)" value={pickPath} onChange={(e) => setPickPath(e.target.value)} />
+          )}
+          {pickaxe?.busy && <span className="muted small">searching…</span>}
+          {pickaxe?.error && <span className="error-text small">{pickaxe.error}</span>}
+          {filtered && !pickaxe?.busy && (
+            <span className="muted small">
+              {filtered.size} match{searchMode === 'changes' && pickaxe && pickaxe.hashes.size > filtered.size ? ` (${pickaxe.hashes.size - filtered.size} beyond loaded history)` : ''}
+            </span>
+          )}
         </div>
         <div className="gauthor muted small">author</div>
         <div className="gdate muted small">date</div>

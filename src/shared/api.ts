@@ -1,18 +1,24 @@
 import type {
   Account,
+  AccountInput,
+  BlameLine,
   Branch,
   Commit,
   CommitDetails,
   CreatePrInput,
-  ProviderKind,
+  FileHistoryEntry,
+  MergeMethod,
+  Prefs,
   PullRequest,
   Remote,
   RemoteProvider,
+  RepoAccount,
   RepoInfo,
   RepoStatus,
   ResetMode,
   Stash,
-  Tag
+  Tag,
+  Worktree
 } from './types'
 
 export interface DiffRequest {
@@ -27,18 +33,21 @@ export interface DiffRequest {
 
 /**
  * Everything the renderer can ask the main process to do.
- * Each method becomes one IPC channel (see preload + main/ipc.ts).
+ * Each method becomes one IPC channel (see preload + main/index.ts).
  */
 export interface Api {
   // repositories
-  pickFolder(): Promise<string | null>
+  pickFolder(defaultPath?: string): Promise<string | null>
+  pickFile(defaultPath?: string): Promise<string | null>
   recentRepos(): Promise<RepoInfo[]>
   openRepo(path: string): Promise<RepoInfo>
   forgetRepo(path: string): Promise<void>
   initRepo(path: string): Promise<RepoInfo>
-  cloneRepo(url: string, parentDir: string): Promise<RepoInfo>
+  /** clone into exactly `targetDir` (created if missing) */
+  cloneRepo(url: string, targetDir: string, accountId: string | null): Promise<RepoInfo>
   openExternal(url: string): Promise<void>
   showInFolder(path: string): Promise<void>
+  joinPath(...parts: string[]): Promise<string>
 
   // reading
   log(repo: string, limit: number): Promise<Commit[]>
@@ -50,6 +59,13 @@ export interface Api {
   stashes(repo: string): Promise<Stash[]>
   tags(repo: string): Promise<Tag[]>
 
+  // detective mode
+  fileHistory(repo: string, path: string, limit: number): Promise<FileHistoryEntry[]>
+  blame(repo: string, path: string, rev: string | null): Promise<BlameLine[]>
+  fileAt(repo: string, rev: string, path: string): Promise<string>
+  /** commits whose diff adds/removes `text` (pickaxe -S) or matches a regex (-G) */
+  searchChanges(repo: string, text: string, regex: boolean, path: string | null, limit: number): Promise<Commit[]>
+
   // working tree
   stage(repo: string, paths: string[]): Promise<void>
   unstage(repo: string, paths: string[]): Promise<void>
@@ -59,19 +75,22 @@ export interface Api {
   commit(repo: string, message: string, amend: boolean): Promise<void>
   lastCommitMessage(repo: string): Promise<string>
 
-  // branches & history
-  checkout(repo: string, ref: string): Promise<void>
-  checkoutRemoteBranch(repo: string, remoteBranch: string, localName: string): Promise<void>
+  // branches & history (checkout-type calls return a message about auto-stash)
+  checkout(repo: string, ref: string): Promise<string>
+  checkoutRemoteBranch(repo: string, remoteBranch: string, localName: string): Promise<string>
   createBranch(repo: string, name: string, startPoint: string, checkout: boolean): Promise<void>
   deleteBranch(repo: string, name: string, force: boolean): Promise<void>
-  deleteRemoteBranch(repo: string, remote: string, branch: string): Promise<void>
+  deleteRemoteBranch(repo: string, remote: string, branch: string): Promise<string>
   renameBranch(repo: string, oldName: string, newName: string): Promise<void>
   setUpstream(repo: string, branch: string, upstream: string): Promise<void>
   merge(repo: string, ref: string, noFastForward: boolean): Promise<string>
   rebase(repo: string, onto: string): Promise<string>
-  cherryPick(repo: string, hash: string): Promise<string>
-  revert(repo: string, hash: string): Promise<string>
-  reset(repo: string, ref: string, mode: ResetMode): Promise<void>
+  /** hashes are applied in the order given (pass oldest first) */
+  cherryPick(repo: string, hashes: string[]): Promise<string>
+  revert(repo: string, hashes: string[]): Promise<string>
+  reset(repo: string, ref: string, mode: ResetMode): Promise<string>
+  /** move a branch that is not checked out to another commit */
+  moveBranch(repo: string, branch: string, ref: string): Promise<void>
   continueOperation(repo: string): Promise<string>
   abortOperation(repo: string): Promise<void>
 
@@ -82,7 +101,7 @@ export interface Api {
     repo: string,
     remote: string,
     branch: string,
-    opts: { force: boolean; setUpstream: boolean }
+    opts: { force: boolean; setUpstream: boolean; remoteBranch?: string }
   ): Promise<string>
   addRemote(repo: string, name: string, url: string): Promise<void>
   removeRemote(repo: string, name: string): Promise<void>
@@ -99,13 +118,31 @@ export interface Api {
   deleteTag(repo: string, name: string): Promise<void>
   pushTag(repo: string, remote: string, name: string): Promise<string>
 
-  // hosting providers (GitHub / GitLab)
+  // worktrees
+  worktrees(repo: string): Promise<Worktree[]>
+  addWorktree(
+    repo: string,
+    path: string,
+    opts: { branch: string; newBranch: boolean; startPoint: string }
+  ): Promise<RepoInfo>
+  removeWorktree(repo: string, path: string, force: boolean): Promise<void>
+  lockWorktree(repo: string, path: string, lock: boolean): Promise<void>
+  pruneWorktrees(repo: string): Promise<string>
+
+  // accounts & preferences
   accounts(): Promise<Account[]>
-  saveAccount(host: string, kind: ProviderKind, token: string): Promise<void>
-  removeAccount(host: string): Promise<void>
+  saveAccount(input: AccountInput): Promise<Account>
+  removeAccount(id: string): Promise<void>
+  repoAccounts(repo: string): Promise<RepoAccount[]>
+  setRepoAccount(repo: string, host: string, accountId: string | null): Promise<void>
+  prefs(): Promise<Prefs>
+  setPrefs(p: Partial<Prefs>): Promise<Prefs>
+
+  // hosting providers (GitHub / GitLab)
   remoteProviders(repo: string): Promise<RemoteProvider[]>
   listPullRequests(repo: string, remote: string): Promise<PullRequest[]>
   createPullRequest(repo: string, remote: string, input: CreatePrInput): Promise<PullRequest>
+  mergePullRequest(repo: string, remote: string, pr: PullRequest, method: MergeMethod, deleteBranch: boolean): Promise<string>
   defaultBranch(repo: string, remote: string): Promise<string | null>
   checkoutPullRequest(repo: string, remote: string, pr: PullRequest): Promise<string>
 }

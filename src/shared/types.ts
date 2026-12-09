@@ -50,6 +50,8 @@ export interface Branch {
   ahead: number
   behind: number
   subject: string
+  /** set when the branch is checked out in a (possibly other) worktree */
+  worktreePath: string | null
 }
 
 export interface Remote {
@@ -75,12 +77,61 @@ export interface RepoInfo {
   name: string
 }
 
-export type ProviderKind = 'github' | 'gitlab'
+export type ProviderKind = 'github' | 'gitlab' | 'other'
 
+/** A saved identity: token for HTTPS + API, optional SSH key and commit identity. */
 export interface Account {
+  id: string
+  label: string
   host: string
   kind: ProviderKind
+  username: string
   hasToken: boolean
+  sshKeyPath: string
+  name: string // commit author name (optional)
+  email: string // commit author email (optional)
+}
+
+export interface AccountInput {
+  id?: string
+  label: string
+  host: string
+  kind: ProviderKind
+  username: string
+  /** empty = keep the existing token when editing */
+  token: string
+  sshKeyPath: string
+  name: string
+  email: string
+}
+
+/** Which account a repository uses for one host. */
+export interface RepoAccount {
+  host: string
+  remotes: string[]
+  accountId: string | null
+  /** true when picked automatically (only one account for that host) */
+  auto: boolean
+}
+
+export type AutoStashMode = 'carry' | 'keep' | 'off'
+
+export interface Prefs {
+  /** carry = stash, switch, re-apply; keep = leave changes parked on the old branch; off = plain git */
+  autoStash: AutoStashMode
+  cloneDir: string
+  /** clone into <cloneDir>/<host>/<owner>/<repo> */
+  cloneByOwner: boolean
+}
+
+export interface Worktree {
+  path: string
+  head: string
+  branch: string | null
+  main: boolean
+  current: boolean
+  locked: boolean
+  prunable: boolean
 }
 
 export interface PullRequest {
@@ -112,3 +163,24 @@ export interface CreatePrInput {
 }
 
 export type ResetMode = 'soft' | 'mixed' | 'hard'
+
+export type MergeMethod = 'merge' | 'squash' | 'rebase'
+
+export interface FileHistoryEntry {
+  commit: Commit
+  /** path of the file in this commit (changes across renames) */
+  path: string
+  oldPath?: string
+  status: string
+}
+
+export interface BlameLine {
+  line: number
+  text: string
+  hash: string
+  author: string
+  date: number
+  summary: string
+  /** first line of a run of lines from the same commit */
+  groupStart: boolean
+}

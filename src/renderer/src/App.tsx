@@ -48,6 +48,7 @@ export function App() {
     <RepoView
       key={repo.path}
       repo={repo}
+      onOpenRepo={open}
       onClose={() => {
         localStorage.removeItem(LAST_KEY)
         setRepo(null)

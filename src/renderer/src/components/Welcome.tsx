@@ -3,11 +3,12 @@ import type { RepoInfo } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
 import { Settings } from './Settings'
+import { CloneDialog } from './CloneDialog'
 
 export function Welcome({ onOpen, onOpened }: { onOpen: (path: string) => void; onOpened: (r: RepoInfo) => void }) {
   const ui = useUi()
   const [recent, setRecent] = useState<RepoInfo[]>([])
-  const [busy, setBusy] = useState<string | null>(null)
+  const [cloning, setCloning] = useState(false)
   const [settings, setSettings] = useState(false)
 
   const load = () => api.recentRepos().then(setRecent)
@@ -30,26 +31,6 @@ export function Welcome({ onOpen, onOpened }: { onOpen: (path: string) => void; 
     }
   }
 
-  const clone = async () => {
-    const v = await ui.ask({
-      title: 'Clone repository',
-      message: 'You will choose the parent folder next. A folder named after the repo is created inside it.',
-      fields: [{ name: 'url', label: 'Repository URL', placeholder: 'git@github.com:owner/repo.git' }],
-      okLabel: 'Choose folder…'
-    })
-    if (!v || !String(v.url).trim()) return
-    const dir = await api.pickFolder()
-    if (!dir) return
-    setBusy('Cloning…')
-    try {
-      onOpened(await api.cloneRepo(String(v.url).trim(), dir))
-    } catch (e) {
-      ui.toast(errorText(e), 'error')
-    } finally {
-      setBusy(null)
-    }
-  }
-
   return (
     <div className="welcome">
       <div className="welcome-card">
@@ -61,11 +42,10 @@ export function Welcome({ onOpen, onOpened }: { onOpen: (path: string) => void; 
           <button className="primary" onClick={openFolder}>
             Open repository
           </button>
-          <button onClick={clone}>Clone</button>
+          <button onClick={() => setCloning(true)}>Clone</button>
           <button onClick={init}>Init new</button>
-          <button onClick={() => setSettings(true)}>Accounts</button>
+          <button onClick={() => setSettings(true)}>Settings</button>
         </div>
-        {busy && <div className="muted">{busy}</div>}
         {recent.length > 0 && (
           <>
             <h4>Recent</h4>
@@ -92,6 +72,7 @@ export function Welcome({ onOpen, onOpened }: { onOpen: (path: string) => void; 
         )}
       </div>
       {settings && <Settings onClose={() => setSettings(false)} />}
+      {cloning && <CloneDialog onClose={() => setCloning(false)} onCloned={onOpened} />}
     </div>
   )
 }

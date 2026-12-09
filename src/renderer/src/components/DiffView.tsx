@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildPatch, parseDiff, type FileDiff } from '@shared/diff'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
-import type { OpenDiff } from './RepoView'
+import type { Investigate, OpenDiff } from './RepoView'
 
 export type DiffMode = 'unstaged' | 'staged' | 'commit' | 'conflict'
 
@@ -11,6 +11,9 @@ interface Props {
   open: OpenDiff
   onClose: () => void
   onChanged: () => Promise<void>
+  onInvestigate?: Investigate
+  /** shown inside detective mode: no close button */
+  embedded?: boolean
 }
 
 interface Sel {
@@ -19,7 +22,7 @@ interface Sel {
   anchor: number
 }
 
-export function DiffView({ repo, open, onClose, onChanged }: Props) {
+export function DiffView({ repo, open, onClose, onChanged, onInvestigate, embedded }: Props) {
   const ui = useUi()
   const [text, setText] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -122,7 +125,7 @@ export function DiffView({ repo, open, onClose, onChanged }: Props) {
   const modeLabel = { unstaged: 'Unstaged', staged: 'Staged', commit: 'Commit', conflict: 'Conflict' }[mode]
 
   return (
-    <div className="diffview">
+    <div className={`diffview ${embedded ? 'embedded' : ''}`}>
       <div className="diff-head">
         <span className={`mode-pill ${mode}`}>{modeLabel}</span>
         <b className="diff-path" title={req.path}>
@@ -130,6 +133,16 @@ export function DiffView({ repo, open, onClose, onChanged }: Props) {
           {req.path}
         </b>
         <span style={{ flex: 1 }} />
+        {onInvestigate && (
+          <>
+            <button className="small ghost" title="Every commit that changed this file" onClick={() => onInvestigate(req.path, 'history')}>
+              🔍 History
+            </button>
+            <button className="small ghost" title="Who changed each line" onClick={() => onInvestigate(req.path, 'blame', mode === 'commit' ? req.commit : undefined)}>
+              Blame
+            </button>
+          </>
+        )}
         {mode === 'unstaged' && (
           <>
             <button className="small ghost danger" onClick={() => fileAction('discard')}>
@@ -158,9 +171,11 @@ export function DiffView({ repo, open, onClose, onChanged }: Props) {
             </button>
           </>
         )}
-        <button className="ghost" onClick={onClose} title="Close (Esc)">
-          ✕
-        </button>
+        {!embedded && (
+          <button className="ghost" onClick={onClose} title="Close (Esc)">
+            ✕
+          </button>
+        )}
       </div>
       {lineOps && <div className="diff-hint muted small">Tip: click lines to select them (Shift-click for a range), then stage, unstage or discard just those lines.</div>}
 

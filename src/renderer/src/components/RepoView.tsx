@@ -3,41 +3,99 @@ import type { DiffRequest } from '@shared/api'
 import type { RepoInfo } from '@shared/types'
 import { useRepoData } from '../lib/repo'
 import { useActions } from '../lib/actions'
+import { useUi } from '../lib/ui'
 import { Toolbar } from './Toolbar'
 import { Sidebar } from './Sidebar'
 import { CommitGraph } from './CommitGraph'
 import { StagingPanel } from './StagingPanel'
 import { CommitPanel } from './CommitPanel'
+import { MultiCommitPanel } from './MultiCommitPanel'
 import { DiffView, type DiffMode } from './DiffView'
+import { FileHistory } from './FileHistory'
 import { PullRequests } from './PullRequests'
 import { Settings } from './Settings'
 
-export type Selection = { kind: 'wip' } | { kind: 'commit'; hash: string } | { kind: 'prs'; branch?: string }
+export type Selection =
+  | { kind: 'wip' }
+  | { kind: 'commit'; hash: string }
+  | { kind: 'commits'; hashes: string[] }
+  | { kind: 'prs'; branch?: string }
 
 export interface OpenDiff {
   req: DiffRequest
   mode: DiffMode
 }
 
-export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => void }) {
+export type Investigate = (path: string, view: 'history' | 'blame', rev?: string) => void
+
+type Center = { kind: 'diff'; diff: OpenDiff } | { kind: 'detective'; path: string; view: 'history' | 'blame'; rev?: string }
+
+export function RepoView({
+  repo,
+  onClose,
+  onOpenRepo
+}: {
+  repo: RepoInfo
+  onClose: () => void
+  onOpenRepo: (path: string) => void
+}) {
+  const ui = useUi()
   const [limit, setLimit] = useState(2000)
   const { data, error, refresh } = useRepoData(repo.path, limit)
   const [busy, setBusy] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection>({ kind: 'wip' })
-  const [diff, setDiff] = useState<OpenDiff | null>(null)
+  const [center, setCenter] = useState<Center | null>(null)
   const [showSettings, setShowSettings] = useState(false)
-  const actions = useActions(repo.path, data, refresh, setBusy)
+  const actions = useActions(repo.path, data, refresh, setBusy, onOpenRepo)
+
+  const diff = center?.kind === 'diff' ? center.diff : null
+  const setDiff = useCallback((d: OpenDiff | null) => setCenter(d ? { kind: 'diff', diff: d } : null), [])
+  const investigate: Investigate = useCallback((path, view, rev) => setCenter({ kind: 'detective', path, view, rev }), [])
 
   const select = useCallback((s: Selection) => {
     setSelection(s)
-    setDiff(null)
+    setCenter((c) => (c?.kind === 'detective' ? c : null))
   }, [])
+
+  const openDetective = async () => {
+    const v = await ui.ask({
+      title: 'Detective mode',
+      message: 'Investigate one file, or find the commits where some text was added or removed anywhere in the repo.',
+      fields: [
+        {
+          name: 'mode',
+          label: 'What do you want to do?',
+          type: 'select',
+          value: 'history',
+          options: [
+            { value: 'history', label: 'File history: every commit that changed a file (follows renames)' },
+            { value: 'blame', label: 'Blame: who last changed each line of a file' },
+            { value: 'search', label: 'Find text: commits that added or removed some text' }
+          ]
+        },
+        { name: 'path', label: 'File path (relative to repo; optional for Find text)', placeholder: 'src/app/login.ts' },
+        { name: 'text', label: 'Text to find (Find text only)', placeholder: 'API_KEY' }
+      ],
+      okLabel: 'Investigate'
+    })
+    if (!v) return
+    const path = String(v.path).trim().replace(/^\.?\//, '')
+    if (v.mode === 'search') {
+      if (!String(v.text).trim()) return ui.toast('Enter some text to find', 'error')
+      setSelection({ kind: 'wip' })
+      setCenter(null)
+      window.dispatchEvent(new CustomEvent('squidgit:pickaxe', { detail: { text: String(v.text), path } }))
+      return
+    }
+    if (!path) return ui.toast('Enter a file path', 'error')
+    investigate(path, v.mode as 'history' | 'blame')
+  }
 
   // keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
-      if (e.key === 'Escape' && diff) setDiff(null)
+      if (e.key === 'Escape' && center && !document.querySelector('.overlay')) setCenter(null)
       if (mod && e.key.toLowerCase() === 'r') {
         e.preventDefault()
         refresh()
@@ -45,7 +103,7 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [diff, refresh])
+  }, [center, refresh])
 
   if (!data) {
     return (
@@ -63,6 +121,7 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
   }
 
   const changes = data.status.files.length
+  const otherWorktree = data.worktrees.find((w) => w.current && !w.main)
 
   return (
     <div className="repo">
@@ -74,8 +133,22 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
         onSwitchRepo={onClose}
         onSettings={() => setShowSettings(true)}
         onPRs={() => select({ kind: 'prs' })}
+        onDetective={openDetective}
         onRefresh={refresh}
       />
+      {otherWorktree && (
+        <div className="wt-banner">
+          Worktree <b>{otherWorktree.branch ?? otherWorktree.head.slice(0, 7)}</b> · {otherWorktree.path}
+          <span style={{ flex: 1 }} />
+          {data.worktrees
+            .filter((w) => w.main)
+            .map((w) => (
+              <button key={w.path} className="small" onClick={() => onOpenRepo(w.path)}>
+                Back to main worktree
+              </button>
+            ))}
+        </div>
+      )}
       {data.status.operation && (
         <div className="op-banner">
           <span>
@@ -93,10 +166,29 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
       <div className="main">
         <Sidebar data={data} actions={actions} onSelect={select} />
         <div className="center">
-          {diff ? (
-            <DiffView repo={repo.path} open={diff} onClose={() => setDiff(null)} onChanged={refresh} />
-          ) : (
+          {center?.kind === 'diff' && (
+            <DiffView
+              repo={repo.path}
+              open={center.diff}
+              onClose={() => setCenter(null)}
+              onChanged={refresh}
+              onInvestigate={investigate}
+            />
+          )}
+          {center?.kind === 'detective' && (
+            <FileHistory
+              key={center.path + center.view + (center.rev ?? '')}
+              repo={repo.path}
+              path={center.path}
+              initialView={center.view}
+              initialRev={center.rev}
+              onClose={() => setCenter(null)}
+              onSelectCommit={(hash) => setSelection({ kind: 'commit', hash })}
+            />
+          )}
+          {!center && (
             <CommitGraph
+              repo={repo.path}
               data={data}
               actions={actions}
               selection={selection}
@@ -114,6 +206,7 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
               refresh={refresh}
               activePath={diff?.mode !== 'commit' ? diff?.req.path : undefined}
               onOpenDiff={setDiff}
+              onInvestigate={investigate}
             />
           )}
           {selection.kind === 'commit' && (
@@ -123,7 +216,11 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
               activePath={diff?.mode === 'commit' ? diff.req.path : undefined}
               onOpenDiff={setDiff}
               onSelect={select}
+              onInvestigate={investigate}
             />
+          )}
+          {selection.kind === 'commits' && (
+            <MultiCommitPanel data={data} hashes={selection.hashes} actions={actions} onSelect={select} />
           )}
           {selection.kind === 'prs' && (
             <PullRequests
@@ -143,6 +240,7 @@ export function RepoView({ repo, onClose }: { repo: RepoInfo; onClose: () => voi
       </div>
       {showSettings && (
         <Settings
+          repo={repo.path}
           onClose={() => {
             setShowSettings(false)
             refresh()

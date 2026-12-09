@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FileChange, RepoStatus } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
-import type { OpenDiff } from './RepoView'
+import type { Investigate, OpenDiff } from './RepoView'
 
 interface Props {
   repo: string
@@ -10,6 +10,7 @@ interface Props {
   refresh: () => Promise<void>
   activePath?: string
   onOpenDiff: (d: OpenDiff | null) => void
+  onInvestigate: Investigate
 }
 
 const LETTER: Record<string, string> = { M: 'M', A: 'A', D: 'D', R: 'R', C: 'C', T: 'T', U: 'U', '?': '+' }
@@ -21,7 +22,7 @@ function statusLetter(f: FileChange, staged: boolean): string {
   return LETTER[c] ?? c
 }
 
-export function StagingPanel({ repo, status, refresh, activePath, onOpenDiff }: Props) {
+export function StagingPanel({ repo, status, refresh, activePath, onOpenDiff, onInvestigate }: Props) {
   const ui = useUi()
   const [summary, setSummary] = useState('')
   const [description, setDescription] = useState('')
@@ -101,6 +102,9 @@ export function StagingPanel({ repo, status, refresh, activePath, onOpenDiff }: 
             ? { label: 'Unstage', onClick: () => act(() => api.unstage(repo, [f.path])) }
             : { label: 'Stage', onClick: () => act(() => api.stage(repo, [f.path])) },
           ...(!isStaged ? [{ label: 'Discard changes', danger: true, onClick: () => discard([f]) }] : []),
+          { separator: true },
+          { label: '🔍 File history', onClick: () => onInvestigate(f.path, 'history'), disabled: f.untracked },
+          { label: 'Blame', onClick: () => onInvestigate(f.path, 'blame'), disabled: f.untracked },
           { separator: true },
           { label: 'Show in folder', onClick: () => api.showInFolder(`${repo}/${f.path}`) },
           { label: 'Copy path', onClick: () => navigator.clipboard.writeText(f.path) }

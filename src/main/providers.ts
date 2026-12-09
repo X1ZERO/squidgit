@@ -1,11 +1,11 @@
 /** GitHub and GitLab (cloud or self-hosted) pull/merge request support. */
 import * as git from './git'
-import { accountFor } from './settings'
+import { accountsForHost, prefs, resolveAccount } from './settings'
 import { parseRemoteUrl } from '../shared/remoteUrl'
-import type { CreatePrInput, ProviderKind, PullRequest, RemoteProvider } from '../shared/types'
+import type { CreatePrInput, MergeMethod, ProviderKind, PullRequest, RemoteProvider } from '../shared/types'
 
 function detectKind(host: string): ProviderKind | null {
-  const acc = accountFor(host)
+  const acc = accountsForHost(host).find((a) => a.kind !== 'other')
   if (acc) return acc.kind
   if (host === 'github.com') return 'github'
   if (host === 'gitlab.com' || host.includes('gitlab')) return 'gitlab'
@@ -29,12 +29,12 @@ export async function remoteProviders(repo: string): Promise<RemoteProvider[]> {
 
 async function providerFor(repo: string, remote: string) {
   const p = (await remoteProviders(repo)).find((x) => x.remote === remote)
-  if (!p || !p.kind) {
+  if (!p || !p.kind || p.kind === 'other') {
     throw new Error(
       `Remote "${remote}" is not a recognised GitHub/GitLab remote. Add an account for its host in Settings to tell Squidgit which kind it is.`
     )
   }
-  const token = accountFor(p.host)?.token ?? null
+  const token = resolveAccount(repo, p.host).account?.token ?? null
   const apiBase =
     p.kind === 'github'
       ? p.host === 'github.com'
@@ -159,13 +159,47 @@ export async function defaultBranch(repo: string, remote: string): Promise<strin
 
 export async function checkoutPullRequest(repo: string, remote: string, pr: PullRequest): Promise<string> {
   const ctx = await providerFor(repo, remote)
+  const mode = prefs().autoStash
   if (!pr.fromFork) {
     await git.fetch(repo, remote, false)
-    await git.checkoutRemoteBranch(repo, `${remote}/${pr.sourceBranch}`, pr.sourceBranch)
-    return `Checked out ${pr.sourceBranch}`
+    return git.checkoutRemoteBranch(repo, `${remote}/${pr.sourceBranch}`, pr.sourceBranch, mode)
   }
   const local = `pr/${pr.number}`
   const src = ctx.kind === 'github' ? `refs/pull/${pr.number}/head` : `refs/merge-requests/${pr.number}/head`
-  await git.fetchAndCheckout(repo, remote, src, local)
-  return `Checked out fork PR #${pr.number} as ${local}`
+  return git.fetchAndCheckout(repo, remote, src, local, mode)
+}
+
+/** Merge a PR/MR on the server (like GitKraken's "Merge pull request"). */
+export async function mergePullRequest(
+  repo: string,
+  remote: string,
+  pr: PullRequest,
+  method: MergeMethod,
+  deleteBranch: boolean
+): Promise<string> {
+  const ctx = await providerFor(repo, remote)
+  if (!ctx.token) throw new Error(`Add an access token for ${ctx.host} in Accounts to merge.`)
+  if (ctx.kind === 'github') {
+    const r = await api<any>(ctx, `/repos/${ctx.path}/pulls/${pr.number}/merge`, {
+      method: 'PUT',
+      body: { merge_method: method }
+    })
+    if (deleteBranch && !pr.fromFork) {
+      await api(ctx, `/repos/${ctx.path}/git/refs/heads/${encodeURIComponent(pr.sourceBranch).replace(/%2F/g, '/')}`, {
+        method: 'DELETE'
+      }).catch(() => {})
+    }
+    await git.fetch(repo, remote, true).catch(() => {})
+    return r?.message ?? `Merged #${pr.number}`
+  }
+  if (method === 'rebase') {
+    await api(ctx, `/projects/${gid(ctx)}/merge_requests/${pr.number}/rebase`, { method: 'PUT' })
+    throw new Error('GitLab started rebasing the MR on the server. Wait a moment, then merge again with "merge".')
+  }
+  await api<any>(ctx, `/projects/${gid(ctx)}/merge_requests/${pr.number}/merge`, {
+    method: 'PUT',
+    body: { squash: method === 'squash', should_remove_source_branch: deleteBranch }
+  })
+  await git.fetch(repo, remote, true).catch(() => {})
+  return `Merged !${pr.number}`
 }

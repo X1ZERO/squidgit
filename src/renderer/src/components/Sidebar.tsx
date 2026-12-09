@@ -37,13 +37,17 @@ export function Sidebar({ data, actions, onSelect }: Props) {
   const providerOf = (remote: string) => data.providers.find((p) => p.remote === remote)
 
   const localMenu = (b: Branch): MenuItem[] => [
-    { label: 'Check out', onClick: () => actions.checkout(b.name), disabled: b.current },
+    b.worktreePath && !b.current
+      ? { label: 'Open its worktree', onClick: () => actions.offerWorktree(b) }
+      : { label: 'Check out', onClick: () => actions.checkout(b.name), disabled: b.current },
+    { label: 'Open in new worktree…', onClick: () => actions.addWorktree({ branch: b.name }), disabled: b.current || !!b.worktreePath },
     { separator: true },
     { label: `Merge ${b.name} into ${current ?? 'HEAD'}`, onClick: () => actions.merge(b.name), disabled: b.current || !current },
     { label: `Rebase ${current ?? 'HEAD'} onto ${b.name}`, onClick: () => actions.rebase(b.name), disabled: b.current || !current },
     { separator: true },
     { label: 'Push', onClick: () => actions.push(false, b.name) },
     { label: 'Push to…', onClick: () => actions.pushTo(b.name) },
+    { label: 'Push & set upstream…', onClick: () => actions.pushSetUpstream(b.name) },
     { label: 'Set upstream…', onClick: () => actions.setUpstream(b.name) },
     { label: 'Create pull request…', onClick: () => onSelect({ kind: 'prs', branch: b.name }) },
     { separator: true },
@@ -52,11 +56,12 @@ export function Sidebar({ data, actions, onSelect }: Props) {
     { label: 'Rename…', onClick: () => actions.renameBranch(b.name) },
     { label: 'Copy name', onClick: () => actions.copy(b.name) },
     { separator: true },
-    { label: 'Delete', danger: true, onClick: () => actions.deleteBranch(b.name), disabled: b.current }
+    { label: 'Delete', danger: true, onClick: () => actions.deleteBranch(b.name), disabled: b.current || !!b.worktreePath }
   ]
 
   const remoteBranchMenu = (b: Branch): MenuItem[] => [
     { label: `Check out as local ${b.shortName}`, onClick: () => actions.checkoutRemote(b) },
+    { label: 'Open in new worktree…', onClick: () => actions.addWorktree({ branch: b.name }) },
     { separator: true },
     { label: `Merge into ${current ?? 'HEAD'}`, onClick: () => actions.merge(b.name), disabled: !current },
     { label: `Rebase ${current ?? 'HEAD'} onto it`, onClick: () => actions.rebase(b.name), disabled: !current },
@@ -92,7 +97,9 @@ export function Sidebar({ data, actions, onSelect }: Props) {
               onDoubleClick={() => !b.current && actions.checkout(b.name)}
               onContextMenu={(e) => ui.menu(e, localMenu(b))}
             >
-              <span className="sb-icon">{b.current ? '●' : '⑂'}</span>
+              <span className="sb-icon" title={b.worktreePath && !b.current ? `open in worktree ${b.worktreePath}` : undefined}>
+                {b.current ? '●' : b.worktreePath ? '⧉' : '⑂'}
+              </span>
               <span className="sb-name">{b.name}</span>
               {b.ahead > 0 && <span className="ab up">↑{b.ahead}</span>}
               {b.behind > 0 && <span className="ab down">↓{b.behind}</span>}
@@ -114,6 +121,9 @@ export function Sidebar({ data, actions, onSelect }: Props) {
             const open = openRemotes[r.name] ?? true
             const items = data.branches.filter((b) => b.remote === r.name && match(b.shortName))
             const prov = providerOf(r.name)
+            const ra = data.repoAccounts.find((x) => x.remotes.includes(r.name))
+            const acc = ra?.accountId === 'system' ? null : data.accounts.find((x) => x.id === ra?.accountId)
+            const accLabel = ra?.accountId === 'system' ? 'system' : acc ? acc.label : ''
             return (
               <div key={r.name}>
                 <div
@@ -124,6 +134,7 @@ export function Sidebar({ data, actions, onSelect }: Props) {
                     ui.menu(e, [
                       { label: `Fetch ${r.name}`, onClick: () => actions.fetchRemote(r.name) },
                       { label: 'Edit…', onClick: () => actions.editRemote(r.name) },
+                      ...(ra ? [{ label: `Account: ${accLabel || 'none'}…`, onClick: () => actions.chooseAccount(ra.host) }] : []),
                       { label: 'Copy URL', onClick: () => actions.copy(r.fetchUrl) },
                       ...(prov?.webUrl ? [{ label: 'Open on web', onClick: () => api.openExternal(prov.webUrl) }] : []),
                       { separator: true },
@@ -134,6 +145,18 @@ export function Sidebar({ data, actions, onSelect }: Props) {
                   <span className="chev">{open ? '▾' : '▸'}</span>
                   <span className={`sb-icon prov ${prov?.kind ?? ''}`}>{prov?.kind === 'github' ? '◆' : prov?.kind === 'gitlab' ? '▲' : '☁'}</span>
                   <span className="sb-name">{r.name}</span>
+                  {ra && (
+                    <span
+                      className={`acc-chip ${accLabel ? '' : 'none'}`}
+                      title={`Account for ${ra.host} — click to change`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        actions.chooseAccount(ra.host)
+                      }}
+                    >
+                      {accLabel || 'no account'}
+                    </span>
+                  )}
                   <span className="sb-count">{items.length}</span>
                 </div>
                 {open &&
@@ -152,6 +175,45 @@ export function Sidebar({ data, actions, onSelect }: Props) {
               </div>
             )
           })}
+        </Section>
+
+        <Section
+          title="Worktrees"
+          count={data.worktrees.length}
+          extra={
+            <button className="icon-btn" title="New worktree" onClick={() => actions.addWorktree()}>
+              +
+            </button>
+          }
+        >
+          {data.worktrees.map((w) => (
+            <div
+              key={w.path}
+              className={`sb-item ${w.current ? 'current' : ''}`}
+              title={w.path}
+              onDoubleClick={() => !w.current && actions.openWorktree(w)}
+              onContextMenu={(e) =>
+                ui.menu(e, [
+                  { label: 'Open', onClick: () => actions.openWorktree(w), disabled: w.current },
+                  { label: 'Show in folder', onClick: () => api.showInFolder(w.path) },
+                  { label: 'Copy path', onClick: () => actions.copy(w.path) },
+                  { separator: true },
+                  { label: w.locked ? 'Unlock' : 'Lock', onClick: () => actions.lockWorktree(w), disabled: w.main },
+                  { label: 'Prune stale worktrees', onClick: () => actions.pruneWorktrees() },
+                  { separator: true },
+                  { label: 'Remove…', danger: true, onClick: () => actions.removeWorktree(w), disabled: w.main || w.current }
+                ])
+              }
+            >
+              <span className="sb-icon">{w.current ? '●' : '⧉'}</span>
+              <span className="sb-name">
+                {w.branch ?? `detached ${w.head.slice(0, 7)}`}
+                <span className="wt-dir"> {w.main ? 'main' : w.path.split(/[\\/]/).pop()}</span>
+              </span>
+              {w.locked && <span title="locked">🔒</span>}
+              {w.prunable && <span className="ab down" title="folder is missing">stale</span>}
+            </div>
+          ))}
         </Section>
 
         <Section title="Pull requests" startOpen>

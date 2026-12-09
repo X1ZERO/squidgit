@@ -11,10 +11,11 @@ interface Props {
   onSwitchRepo: () => void
   onSettings: () => void
   onPRs: () => void
+  onDetective: () => void
   onRefresh: () => void
 }
 
-export function Toolbar({ repo, data, busy, actions, onSwitchRepo, onSettings, onPRs, onRefresh }: Props) {
+export function Toolbar({ repo, data, busy, actions, onSwitchRepo, onSettings, onPRs, onDetective, onRefresh }: Props) {
   const ui = useUi()
   const st = data.status
   const caret = (items: Parameters<typeof ui.menu>[1]) => (e: React.MouseEvent) => {
@@ -31,7 +32,9 @@ export function Toolbar({ repo, data, busy, actions, onSwitchRepo, onSettings, o
           <b>{repo.name}</b>
         </button>
         <div className="tb-branch" title={st.upstream ? `tracking ${st.upstream}` : 'no upstream'}>
-          <span className="muted small">branch</span>
+          <span className="muted small">
+            branch{data.worktrees.length > 1 && <> · worktree {data.worktrees.findIndex((w) => w.current) + 1}/{data.worktrees.length}</>}
+          </span>
           <b>{st.branch ?? `detached @ ${st.head?.slice(0, 7) ?? '—'}`}</b>
         </div>
       </div>
@@ -49,6 +52,8 @@ export function Toolbar({ repo, data, busy, actions, onSwitchRepo, onSettings, o
               { label: 'Pull (rebase)', onClick: () => actions.pull(true) },
               { label: 'Pull from…', onClick: () => actions.pullFrom() },
               { separator: true },
+              { label: `Reset ${st.branch ?? 'branch'} to ${st.upstream ?? 'upstream'} (hard)…`, danger: true, disabled: !st.upstream, onClick: () => actions.resetToUpstream() },
+              { separator: true },
               { label: 'Fetch all', onClick: () => actions.fetchAll() },
               ...data.remotes.map((r) => ({ label: `Fetch ${r.name}`, onClick: () => actions.fetchRemote(r.name) }))
             ])}
@@ -65,6 +70,7 @@ export function Toolbar({ repo, data, busy, actions, onSwitchRepo, onSettings, o
             className="caret"
             onClick={caret([
               { label: 'Push', onClick: () => actions.push(false) },
+              { label: 'Push & set upstream…', onClick: () => actions.pushSetUpstream(), disabled: !st.branch },
               { label: 'Push to…', onClick: () => st.branch && actions.pushTo(st.branch), disabled: !st.branch },
               { label: 'Force push (with lease)', danger: true, onClick: () => actions.push(true) }
             ])}
@@ -86,8 +92,15 @@ export function Toolbar({ repo, data, busy, actions, onSwitchRepo, onSettings, o
           <span className="icon">⇧</span>Pop
         </button>
         <span className="tb-sep" />
+        <button onClick={() => actions.addWorktree()} title="New worktree">
+          <span className="icon">⧉</span>Worktree
+        </button>
+        <span className="tb-sep" />
         <button onClick={onPRs}>
           <span className="icon">⇄</span>Pull requests
+        </button>
+        <button onClick={onDetective} title="File history, blame, find text in changes">
+          <span className="icon">🔍</span>Detective
         </button>
       </div>
 

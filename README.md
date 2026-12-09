@@ -10,7 +10,14 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Conflicts**: a banner offers Continue and Abort. For each file you can take ours or theirs, or mark it resolved.
 - **Multiple remotes**: add, edit, rename and remove remotes. Fetch all or one remote, pull or push to any remote, and force-push with lease.
 - **Pull requests**: list, create and check out GitHub PRs and GitLab MRs. Self-hosted GitLab and GitHub Enterprise also work. Fork PRs are fetched as `pr/<n>`.
-- Stash (save / pop / apply / drop), tags (create / push / delete), clone, init, and recent repositories.
+- **Multiple accounts**: add as many accounts as you like, even several for the same host (for example a personal and a work GitHub). Each account can have a token (for HTTPS and the PR/MR API), an SSH key, and a commit name/email. Each repo picks one account per host: click the chip next to a remote.
+- **Clone**: creates the destination folder for you (optionally `…/host/owner/repo`) and uses the account you pick.
+- **Auto-stash on branch switch**, GitKraken style. Under Settings → Preferences, *carry* brings your changes to the new branch and *keep* parks them on the old branch and restores them when you come back. Pull, merge and rebase use `--autostash`.
+- **Worktrees**: list, create (new, local or remote branch), open, lock, remove and prune. Branches checked out in another worktree are marked with ⧉ and open that worktree instead of failing.
+- **Multi-select commits** (Ctrl/⌘-click, Shift-click) to cherry-pick or revert several at once. You can reset the current branch (soft/mixed/hard), reset *another* branch to any commit, or reset to upstream.
+- **Merge pull requests** from the app: merge, squash or rebase, and optionally delete the source branch.
+- **Detective mode** (🔍): file history across renames, blame (at any commit), and "find the commits that added or removed this text" (`git log -S`), optionally limited to a path.
+- Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
 ## Requirements
 
@@ -24,7 +31,17 @@ npm install
 npm run dev        # starts the app with hot reload
 ```
 
-## Build an installer
+## Install the prebuilt app
+
+- **macOS**: unzip `Squidgit-…-mac-arm64.zip` (Apple Silicon) or `…-mac-x64.zip` (Intel) and drag `Squidgit.app` to Applications. It isn't signed, so run this once in Terminal:
+  ```bash
+  xattr -cr /Applications/Squidgit.app && codesign --force --deep -s - /Applications/Squidgit.app
+  ```
+- **Windows**: unzip `Squidgit-…-win-x64.zip` anywhere and run `Squidgit.exe`. On the SmartScreen warning, click *More info*, then *Run anyway*.
+
+For proper installers (`.dmg` and Windows `Setup.exe`), push this repo to GitHub and run the **Build installers** workflow (Actions tab), or push a tag like `v0.2.0`. The installers are attached to the release.
+
+## Build an installer yourself
 
 Build each platform on that platform:
 
@@ -35,9 +52,9 @@ npm run dist:win   # on Windows   → release/Squidgit Setup x.y.z.exe
 
 The builds are unsigned. On macOS, the first time you open the app, right-click it and choose **Open**, or run `xattr -cr /Applications/Squidgit.app`. On Windows, SmartScreen shows a warning: click **More info**, then **Run anyway**.
 
-## Pull request setup
+## Accounts and pull requests
 
-Open **⚙ Accounts** and add a personal access token:
+Open **⚙ Settings → Accounts → Add account**. HTTPS remotes use the token; `git@…` remotes use the SSH key you set (with `IdentitiesOnly`, so the right user is picked even with several keys). Tokens go to git as a host-scoped auth header through environment variables. They never land in `.git/config` or the process list.
 
 | Host | Token |
 |---|---|
@@ -61,11 +78,12 @@ Tokens are encrypted with the OS keychain (`safeStorage`) and are used only for 
 ```
 src/main/git.ts        git CLI wrapper (no shell, args passed safely)
 src/main/providers.ts  GitHub / GitLab REST APIs
-src/main/settings.ts   recent repos + encrypted tokens
+src/main/settings.ts   recent repos, accounts (encrypted), prefs
+src/main/auth.ts       per-repo credentials for git network commands
 src/main/index.ts      Electron window + IPC
 src/shared/graph.ts    commit-graph lane layout
 src/shared/diff.ts     diff parser + hunk/line patch builder
-src/renderer/          React UI
+src/renderer/          React UI (FileHistory.tsx = detective mode)
 tests/                 node:test suite (runs real git in temp repos)
 ```
 
