@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, Menu } from 'electron'
-import { basename, join, resolve } from 'node:path'
+import { basename, join, posix } from 'node:path'
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import * as git from './git'
 import * as settings from './settings'
@@ -7,7 +8,8 @@ import * as providers from './providers'
 import { envForClone, envForRepo } from './auth'
 import { parseRemoteUrl } from '../shared/remoteUrl'
 import type { Api } from '../shared/api'
-import type { RepoInfo } from '../shared/types'
+import type { RepoInfo, RepoSummary } from '../shared/types'
+import { isWslPath, normalizeWslPath, parseWslPath, toUnc } from '../shared/wsl.ts'
 
 // Apps launched from Finder get a minimal PATH; make Homebrew / MacPorts git visible.
 if (process.platform === 'darwin') {
@@ -17,15 +19,78 @@ if (process.platform === 'darwin') {
 
 let win: BrowserWindow | null = null
 
-const info = (path: string): RepoInfo => ({ path, name: basename(path) })
+function info(path: string): RepoInfo {
+  const w = parseWslPath(path)
+  return w
+    ? { path, name: w.linux.split('/').filter(Boolean).pop() ?? w.distro, wslDistro: w.distro }
+    : { path, name: basename(path) }
+}
 
 async function openRepo(path: string): Promise<RepoInfo> {
-  const root = await git.repoRoot(path).catch(() => {
+  const p = normalizeWslPath(path)
+  const root = await git.repoRoot(p).catch((e) => {
+    // keep useful WSL errors (git missing in distro, WSL not installed)
+    if (isWslPath(p) && /WSL|distro/.test(String(e?.message))) throw e
     throw new Error(`Not a git repository: ${path}`)
   })
   settings.addRecent(root)
-  win?.setTitle(`${basename(root)} — Squidgit`)
   return info(root)
+}
+
+/** `wsl.exe -l -q` prints UTF-16LE with NULs. */
+function listWslDistros(): Promise<string[]> {
+  if (process.platform !== 'win32') return Promise.resolve([])
+  return new Promise((res) => {
+    execFile('wsl.exe', ['-l', '-q'], { encoding: 'buffer', windowsHide: true }, (err, stdout) => {
+      if (err) return res([])
+      const text = stdout.toString('utf16le').replace(/\0/g, '')
+      res(
+        text
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l && !/^docker-desktop/i.test(l))
+      )
+    })
+  })
+}
+
+async function repoSummary(path: string): Promise<RepoSummary> {
+  const base = info(path)
+  try {
+    const [st, stashes, last] = await Promise.all([
+      git.status(path),
+      git.stashes(path),
+      git.log(path, 1).catch(() => [])
+    ])
+    return {
+      ...base,
+      branch: st.branch,
+      head: st.head,
+      upstream: st.upstream,
+      ahead: st.ahead,
+      behind: st.behind,
+      changes: st.files.length,
+      conflicts: st.files.filter((f) => f.conflicted).length,
+      operation: st.operation,
+      stashes: stashes.length,
+      lastCommit: last[0] ? { subject: last[0].subject, date: last[0].date } : null
+    }
+  } catch (e) {
+    return {
+      ...base,
+      branch: null,
+      head: null,
+      upstream: null,
+      ahead: 0,
+      behind: 0,
+      changes: 0,
+      conflicts: 0,
+      operation: null,
+      stashes: 0,
+      lastCommit: null,
+      error: e instanceof Error ? e.message : String(e)
+    }
+  }
 }
 
 const autoStash = () => settings.prefs().autoStash
@@ -50,7 +115,8 @@ const handlers: Api = {
     return r.canceled ? null : r.filePaths[0]
   },
   async recentRepos() {
-    return settings.recentRepos().filter((p) => existsSync(p)).map(info)
+    // WSL paths are kept even when the distro isn't running (checking would start it)
+    return settings.recentRepos().filter((p) => isWslPath(p) || existsSync(p)).map(info)
   },
   openRepo,
   async forgetRepo(path) {
@@ -62,10 +128,11 @@ const handlers: Api = {
   },
   async cloneRepo(url, targetDir, accountId) {
     const account = accountId ? settings.accountById(accountId) : null
-    const path = await git.clone(url, targetDir, envForClone(url, account))
+    const target = normalizeWslPath(targetDir)
+    const path = await git.clone(url, target, envForClone(url, account, target))
     const parsed = parseRemoteUrl(url)
     if (account && parsed) {
-      settings.setRepoAccount(resolve(path), parsed.host, account.id)
+      settings.setRepoAccount((await openRepo(path)).path, parsed.host, account.id)
       await applyIdentity(path, account.id)
     }
     return openRepo(path)
@@ -77,8 +144,40 @@ const handlers: Api = {
     shell.showItemInFolder(path)
   },
   async joinPath(...parts) {
+    const w = parseWslPath(parts[0] ?? '')
+    if (w) return toUnc(w.distro, posix.join(w.linux, ...parts.slice(1).map((x) => x.replace(/\\/g, '/'))))
     return join(...parts)
   },
+  async platform() {
+    return process.platform
+  },
+  wslDistros: listWslDistros,
+  wslHome(distro) {
+    return new Promise((res, rej) => {
+      execFile(
+        process.env.SQUIDGIT_WSL_EXE || 'wsl.exe',
+        ['-d', distro, '--exec', 'sh', '-c', 'printf %s "$HOME"'],
+        { windowsHide: true },
+        (err, stdout) => (err ? rej(new Error(`Could not reach WSL distro ${distro}: ${err.message}`)) : res(toUnc(distro, stdout.trim() || '/')))
+      )
+    })
+  },
+  async savedTabs() {
+    return settings.tabs()
+  },
+  async saveTabs(t) {
+    settings.setTabs(t)
+  },
+  async workspaces() {
+    return settings.workspaces()
+  },
+  async saveWorkspace(w) {
+    return settings.saveWorkspace(w)
+  },
+  async deleteWorkspace(id) {
+    settings.deleteWorkspace(id)
+  },
+  repoSummary,
 
   log: git.log,
   commitDetails: git.commitDetails,
@@ -222,7 +321,21 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
+  // Our own shortcuts use Cmd/Ctrl+W (close tab), +T (new tab) and +R (refresh),
+  // so replace Electron's default menu, which binds them to window close / reload.
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        { role: 'editMenu' },
+        {
+          label: 'View',
+          submenu: [{ role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }]
+        },
+        { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }
+      ])
+    )
+  } else Menu.setApplicationMenu(null)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

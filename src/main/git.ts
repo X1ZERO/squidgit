@@ -6,7 +6,8 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, posix, resolve } from 'node:path'
+import { parseWslPath, toUnc } from '../shared/wsl.ts'
 import type {
   AutoStashMode,
   BlameLine,
@@ -38,6 +39,47 @@ export class GitError extends Error {
     this.stdout = stdout
     this.stderr = stderr
   }
+}
+
+// ---------------------------------------------------------------- WSL2 + paths
+
+/**
+ * Repos inside WSL2 (\\wsl.localhost\<distro>\...) are driven by the distro's own
+ * git through `wsl.exe --exec git`, which is far faster than Windows git over the
+ * 9P file share and uses the Linux user's config, SSH keys and file modes.
+ */
+const wslExe = () => process.env.SQUIDGIT_WSL_EXE || 'wsl.exe'
+
+/** Path for Node's fs. Windows opens \\wsl.localhost paths directly; tests map them to a folder. */
+export function fsPath(p: string): string {
+  const root = process.env.SQUIDGIT_TEST_WSL_ROOT
+  const w = root ? parseWslPath(p) : null
+  return w ? join(root!, w.linux) : p
+}
+
+/** A path printed by git (e.g. /home/mez/app) → the path Squidgit uses. */
+export function fromGit(repo: string, p: string): string {
+  const w = parseWslPath(repo)
+  if (w) return p.startsWith('/') ? toUnc(w.distro, p) : p
+  return resolve(p)
+}
+
+/** A path Squidgit has → the path to give git as an argument. */
+export function toGit(repo: string, p: string): string {
+  const w = parseWslPath(repo)
+  if (!w) return p
+  return parseWslPath(p)?.linux ?? p.replace(/\\/g, '/')
+}
+
+/** Join a repo path with a repo-relative path. */
+export function repoJoin(repo: string, rel: string): string {
+  const w = parseWslPath(repo)
+  return w ? toUnc(w.distro, posix.join(w.linux, rel)) : join(repo, rel)
+}
+
+function parentDir(p: string): string {
+  const w = parseWslPath(p)
+  return w ? toUnc(w.distro, posix.dirname(w.linux)) : dirname(p)
 }
 
 interface RunOptions {
@@ -74,39 +116,62 @@ export function runFull(
   opts: RunOptions = {}
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   const ok = opts.okCodes ?? [0]
+  const gitArgs = ['-c', 'core.quotepath=false', '-c', 'color.ui=false', ...args]
+  const gitEnv: Record<string, string> = {
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_EDITOR: ':',
+    GIT_MERGE_AUTOEDIT: 'no',
+    LC_ALL: 'C',
+    LANG: 'C',
+    ...opts.env
+  }
+  const wsl = parseWslPath(repo)
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('git', ['-c', 'core.quotepath=false', '-c', 'color.ui=false', ...args], {
-      cwd: repo,
-      windowsHide: true,
-      env: {
-        ...process.env,
-        GIT_TERMINAL_PROMPT: '0',
-        GIT_EDITOR: ':',
-        GIT_MERGE_AUTOEDIT: 'no',
-        LC_ALL: 'C',
-        LANG: 'C',
-        ...opts.env
-      }
-    })
+    const child = wsl
+      ? spawn(wslExe(), ['-d', wsl.distro, '--cd', wsl.linux, '--exec', 'git', ...gitArgs], {
+          windowsHide: true,
+          // WSLENV lists the variables Windows forwards into the distro
+          env: { ...process.env, ...gitEnv, WSLENV: wslEnv(process.env.WSLENV, Object.keys(gitEnv)) }
+        })
+      : spawn('git', gitArgs, { cwd: repo, windowsHide: true, env: { ...process.env, ...gitEnv } })
     const out: Buffer[] = []
     const err: Buffer[] = []
     child.stdout.on('data', (d: Buffer) => out.push(d))
     child.stderr.on('data', (d: Buffer) => err.push(d))
     child.on('error', (e) =>
-      reject(new GitError(`Could not run git: ${e.message}. Is git installed and on PATH?`, null, '', ''))
+      reject(
+        new GitError(
+          wsl
+            ? `Could not start WSL (${e.message}). Is WSL installed and is the "${wsl.distro}" distro available?`
+            : `Could not run git: ${e.message}. Is git installed and on PATH?`,
+          null,
+          '',
+          ''
+        )
+      )
     )
     child.on('close', (code) => {
       const stdout = Buffer.concat(out).toString('utf8')
       const stderr = Buffer.concat(err).toString('utf8')
       if (code !== null && ok.includes(code)) resolvePromise({ stdout, stderr, code })
       else {
-        const msg = (stderr || stdout).trim() || `git ${args[0]} failed with code ${code}`
+        let msg = (stderr || stdout).trim() || `git ${args[0]} failed with code ${code}`
+        if (wsl && /execvpe\(git\) failed|git: not found|No such file or directory/.test(stderr) && !stdout)
+          msg = `git is not installed in WSL distro "${wsl.distro}". Install it there: sudo apt install git`
         reject(new GitError(msg, code, stdout, stderr))
       }
     })
     if (opts.input !== undefined) child.stdin.end(opts.input)
     else child.stdin.end()
   })
+}
+
+/** WSLENV value forwarding `keys` (merged with any existing WSLENV). */
+export function wslEnv(existing: string | undefined, keys: string[]): string {
+  const items = (existing ?? '').split(':').filter(Boolean)
+  const names = new Set(items.map((i) => i.split('/')[0]))
+  for (const k of keys) if (!names.has(k)) items.push(k)
+  return items.join(':')
 }
 
 /** Run with many paths without exceeding command line limits (Windows ~32k). */
@@ -120,7 +185,7 @@ async function runChunked(repo: string, args: string[], paths: string[]): Promis
 
 export async function repoRoot(path: string): Promise<string> {
   const out = await run(path, ['rev-parse', '--show-toplevel'])
-  return resolve(out.trim())
+  return fromGit(path, out.trim())
 }
 
 export async function init(path: string): Promise<void> {
@@ -129,10 +194,11 @@ export async function init(path: string): Promise<void> {
 
 /** Clone into `target`, creating parent folders. `target` must not exist or be empty. */
 export async function clone(url: string, target: string, env: Record<string, string> = {}): Promise<string> {
-  if (existsSync(target) && (await readdir(target)).length > 0) throw new Error(`Folder is not empty: ${target}`)
-  const parent = dirname(target)
-  await mkdir(parent, { recursive: true })
-  await runFull(parent, ['clone', '--progress', url, target], { env })
+  if (existsSync(fsPath(target)) && (await readdir(fsPath(target))).length > 0)
+    throw new Error(`Folder is not empty: ${target}`)
+  const parent = parentDir(target)
+  await mkdir(fsPath(parent), { recursive: true })
+  await runFull(parent, ['clone', '--progress', url, toGit(parent, target)], { env })
   return target
 }
 
@@ -152,15 +218,17 @@ async function hasHead(repo: string): Promise<boolean> {
 
 async function gitDir(repo: string): Promise<string> {
   const d = (await run(repo, ['rev-parse', '--git-dir'])).trim()
+  if (parseWslPath(repo)) return d.startsWith('/') ? fromGit(repo, d) : repoJoin(repo, d)
   return isAbsolute(d) ? d : join(repo, d)
 }
 
 async function currentOperation(repo: string): Promise<RepoOperation> {
   const d = await gitDir(repo)
-  if (existsSync(join(d, 'rebase-merge')) || existsSync(join(d, 'rebase-apply'))) return 'rebase'
-  if (existsSync(join(d, 'MERGE_HEAD'))) return 'merge'
-  if (existsSync(join(d, 'CHERRY_PICK_HEAD'))) return 'cherry-pick'
-  if (existsSync(join(d, 'REVERT_HEAD'))) return 'revert'
+  const has = (f: string) => existsSync(fsPath(repoJoin(d, f)))
+  if (has('rebase-merge') || has('rebase-apply')) return 'rebase'
+  if (has('MERGE_HEAD')) return 'merge'
+  if (has('CHERRY_PICK_HEAD')) return 'cherry-pick'
+  if (has('REVERT_HEAD')) return 'revert'
   return null
 }
 
@@ -252,7 +320,7 @@ export async function diff(
 }
 
 async function untrackedDiff(repo: string, path: string): Promise<string> {
-  const buf = await readFile(join(repo, path))
+  const buf = await readFile(fsPath(repoJoin(repo, path)))
   const header = [`diff --git a/${path} b/${path}`, 'new file mode 100644']
   if (buf.includes(0)) return [...header, `Binary files /dev/null and b/${path} differ`, ''].join('\n')
   const text = buf.toString('utf8')
@@ -380,7 +448,7 @@ export async function branches(repo: string): Promise<Branch[]> {
         ahead: ahead ? Number(ahead[1]) : 0,
         behind: behind ? Number(behind[1]) : 0,
         subject,
-        worktreePath: wt ? resolve(wt) : null
+        worktreePath: wt ? fromGit(repo, wt) : null
       })
     } else {
       const name = ref.slice('refs/remotes/'.length)
@@ -451,9 +519,10 @@ export async function unstage(repo: string, paths: string[]): Promise<void> {
 export async function discard(repo: string, paths: string[], untracked: string[]): Promise<void> {
   if (paths.length) await runChunked(repo, ['checkout'], paths)
   for (const p of untracked) {
-    const full = resolve(repo, p)
-    if (!full.startsWith(resolve(repo))) throw new Error(`Refusing to delete outside repo: ${p}`)
-    await rm(full, { force: true, recursive: true })
+    const norm = posix.normalize(p.replace(/\\/g, '/'))
+    if (norm.startsWith('../') || norm === '..' || posix.isAbsolute(norm) || /^[a-zA-Z]:/.test(norm))
+      throw new Error(`Refusing to delete outside repo: ${p}`)
+    await rm(fsPath(repoJoin(repo, norm)), { force: true, recursive: true })
   }
 }
 
@@ -739,14 +808,14 @@ export async function fetchAndCheckout(
 
 export async function worktrees(repo: string): Promise<Worktree[]> {
   const out = await run(repo, ['worktree', 'list', '--porcelain'])
-  const here = resolve(await repoRoot(repo))
+  const here = await repoRoot(repo)
   const list: Worktree[] = []
   for (const block of out.split('\n\n')) {
     const lines = block.split('\n').filter(Boolean)
     if (!lines.length) continue
     const wt: Worktree = { path: '', head: '', branch: null, main: list.length === 0, current: false, locked: false, prunable: false }
     for (const l of lines) {
-      if (l.startsWith('worktree ')) wt.path = resolve(l.slice(9))
+      if (l.startsWith('worktree ')) wt.path = fromGit(repo, l.slice(9))
       else if (l.startsWith('HEAD ')) wt.head = l.slice(5)
       else if (l.startsWith('branch ')) wt.branch = l.slice(7).replace(/^refs\/heads\//, '')
       else if (l === 'locked' || l.startsWith('locked ')) wt.locked = true
@@ -769,30 +838,31 @@ export async function addWorktree(
   path: string,
   opts: { branch: string; newBranch: boolean; startPoint: string }
 ): Promise<string> {
-  await mkdir(dirname(path), { recursive: true })
+  await mkdir(fsPath(parentDir(path)), { recursive: true })
+  const target = toGit(repo, path)
   if (opts.newBranch) {
     await run(repo, ['check-ref-format', '--branch', opts.branch])
-    await run(repo, ['worktree', 'add', '-b', opts.branch, path, opts.startPoint || 'HEAD'])
+    await run(repo, ['worktree', 'add', '-b', opts.branch, target, opts.startPoint || 'HEAD'])
   } else {
     const local = await run(repo, ['rev-parse', '--verify', '-q', `refs/heads/${opts.branch}`], { okCodes: [0, 1] })
     const remote = local.trim()
       ? ''
       : await run(repo, ['rev-parse', '--verify', '-q', `refs/remotes/${opts.branch}`], { okCodes: [0, 1] })
-    if (local.trim()) await run(repo, ['worktree', 'add', path, opts.branch])
+    if (local.trim()) await run(repo, ['worktree', 'add', target, opts.branch])
     else if (remote.trim()) {
       const short = opts.branch.split('/').slice(1).join('/')
-      await run(repo, ['worktree', 'add', '--track', '-b', short, path, opts.branch])
+      await run(repo, ['worktree', 'add', '--track', '-b', short, target, opts.branch])
     } else throw new Error(`Branch not found: ${opts.branch}`)
   }
-  return resolve(path)
+  return fromGit(repo, target)
 }
 
 export async function removeWorktree(repo: string, path: string, force: boolean) {
-  await run(repo, ['worktree', 'remove', ...(force ? ['--force', '--force'] : []), path])
+  await run(repo, ['worktree', 'remove', ...(force ? ['--force', '--force'] : []), toGit(repo, path)])
 }
 
 export async function lockWorktree(repo: string, path: string, lock: boolean) {
-  await run(repo, ['worktree', lock ? 'lock' : 'unlock', path])
+  await run(repo, ['worktree', lock ? 'lock' : 'unlock', toGit(repo, path)])
 }
 
 export async function pruneWorktrees(repo: string) {

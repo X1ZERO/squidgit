@@ -17,7 +17,7 @@ export interface RepoData {
 
 export const api = window.api
 
-export function useRepoData(repo: string, limit: number) {
+export function useRepoData(repo: string, limit: number, active = true) {
   const [data, setData] = useState<RepoData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inflight = useRef<Promise<void> | null>(null)
@@ -65,7 +65,9 @@ export function useRepoData(repo: string, limit: number) {
     }
   }, [load])
 
+  // Background tabs don't poll; they refresh as soon as they become active again.
   useEffect(() => {
+    if (!active) return
     refresh()
     const onFocus = () => refresh()
     window.addEventListener('focus', onFocus)
@@ -74,7 +76,7 @@ export function useRepoData(repo: string, limit: number) {
       window.removeEventListener('focus', onFocus)
       clearInterval(timer)
     }
-  }, [refresh])
+  }, [refresh, active])
 
   return { data, error, refresh }
 }

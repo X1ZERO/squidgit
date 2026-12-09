@@ -32,16 +32,19 @@ type Center = { kind: 'diff'; diff: OpenDiff } | { kind: 'detective'; path: stri
 
 export function RepoView({
   repo,
+  active,
   onClose,
   onOpenRepo
 }: {
   repo: RepoInfo
+  active: boolean
   onClose: () => void
+  /** opens (or switches to) a repo in a tab */
   onOpenRepo: (path: string) => void
 }) {
   const ui = useUi()
   const [limit, setLimit] = useState(2000)
-  const { data, error, refresh } = useRepoData(repo.path, limit)
+  const { data, error, refresh } = useRepoData(repo.path, limit, active)
   const [busy, setBusy] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection>({ kind: 'wip' })
   const [center, setCenter] = useState<Center | null>(null)
@@ -91,8 +94,13 @@ export function RepoView({
     investigate(path, v.mode as 'history' | 'blame')
   }
 
-  // keyboard shortcuts
   useEffect(() => {
+    if (active) document.title = `${repo.name}${data?.status.branch ? ` (${data.status.branch})` : ''} — Squidgit`
+  }, [active, repo.name, data?.status.branch])
+
+  // keyboard shortcuts (only for the visible tab)
+  useEffect(() => {
+    if (!active) return
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
       if (e.key === 'Escape' && center && !document.querySelector('.overlay')) setCenter(null)
@@ -103,11 +111,11 @@ export function RepoView({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [center, refresh])
+  }, [center, refresh, active])
 
   if (!data) {
     return (
-      <div className="loading">
+      <div className="loading" hidden={!active}>
         {error ? (
           <>
             <p className="error-text">{error}</p>
@@ -124,7 +132,7 @@ export function RepoView({
   const otherWorktree = data.worktrees.find((w) => w.current && !w.main)
 
   return (
-    <div className="repo">
+    <div className="repo" hidden={!active}>
       <Toolbar
         repo={repo}
         data={data}

@@ -17,6 +17,8 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
   const [accountId, setAccountId] = useState('')
   const [target, setTarget] = useState('')
   const [busy, setBusy] = useState(false)
+  const [distros, setDistros] = useState<string[]>([])
+  const [location, setLocation] = useState('windows')
 
   useEffect(() => {
     api.prefs().then((p) => {
@@ -25,7 +27,20 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
       setByOwner(p.cloneByOwner)
     })
     api.accounts().then(setAccounts)
+    api.wslDistros().then(setDistros)
   }, [])
+
+  const chooseLocation = async (loc: string) => {
+    setLocation(loc)
+    if (loc === 'windows') setParent(prefs?.cloneDir ?? '')
+    else {
+      try {
+        setParent(await api.joinPath(await api.wslHome(loc), 'Projects'))
+      } catch (e) {
+        ui.toast(errorText(e), 'error')
+      }
+    }
+  }
 
   const parsed = useMemo(() => parseRemoteUrl(url), [url])
   const hostAccounts = accounts.filter((a) => a.host === parsed?.host)
@@ -53,7 +68,7 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
     if (!url.trim()) return ui.toast('Enter a repository URL', 'error')
     setBusy(true)
     try {
-      if (prefs && (parent !== prefs.cloneDir || byOwner !== prefs.cloneByOwner))
+      if (prefs && location === 'windows' && (parent !== prefs.cloneDir || byOwner !== prefs.cloneByOwner))
         await api.setPrefs({ cloneDir: parent, cloneByOwner: byOwner })
       onCloned(await api.cloneRepo(url.trim(), target, accountId || null))
     } catch (e) {
@@ -89,6 +104,19 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
             <option value="">System git credentials</option>
           </select>
         </label>
+        {distros.length > 0 && (
+          <label className="field">
+            <span>Location</span>
+            <select value={location} onChange={(e) => chooseLocation(e.target.value)}>
+              <option value="windows">Windows</option>
+              {distros.map((d) => (
+                <option key={d} value={d}>
+                  🐧 WSL: {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field">
           <span>Put it in</span>
           <div className="inline">

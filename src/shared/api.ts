@@ -15,6 +15,8 @@ import type {
   RepoAccount,
   RepoInfo,
   RepoStatus,
+  RepoSummary,
+  Workspace,
   ResetMode,
   Stash,
   Tag,
@@ -48,6 +50,20 @@ export interface Api {
   openExternal(url: string): Promise<void>
   showInFolder(path: string): Promise<void>
   joinPath(...parts: string[]): Promise<string>
+  platform(): Promise<string>
+
+  // WSL2 (Windows only; empty elsewhere)
+  wslDistros(): Promise<string[]>
+  /** the distro user's home as a \\wsl.localhost path */
+  wslHome(distro: string): Promise<string>
+
+  // tabs, workspaces & dashboard
+  savedTabs(): Promise<{ paths: (string | null)[]; active: number }>
+  saveTabs(t: { paths: (string | null)[]; active: number }): Promise<void>
+  workspaces(): Promise<Workspace[]>
+  saveWorkspace(w: { id?: string; name: string; repos: string[] }): Promise<Workspace>
+  deleteWorkspace(id: string): Promise<void>
+  repoSummary(path: string): Promise<RepoSummary>
 
   // reading
   log(repo: string, limit: number): Promise<Commit[]>

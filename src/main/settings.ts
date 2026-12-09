@@ -2,7 +2,7 @@ import { app, safeStorage } from 'electron'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import type { Account, AccountInput, Prefs } from '../shared/types'
+import type { Account, AccountInput, Prefs, Workspace } from '../shared/types'
 
 interface StoredAccount extends Omit<Account, 'hasToken'> {
   token: string // base64, encrypted with the OS keychain when available
@@ -15,6 +15,9 @@ interface Settings {
   /** repo path -> host -> account id */
   repoAccounts: Record<string, Record<string, string>>
   prefs: Partial<Prefs>
+  workspaces: Workspace[]
+  /** renderer tab state, restored on start */
+  tabs: { paths: (string | null)[]; active: number }
 }
 
 const file = () => join(app.getPath('userData'), 'settings.json')
@@ -36,13 +39,16 @@ function load(): Settings {
       kind: a.kind ?? 'github',
       username: a.username ?? '',
       sshKeyPath: a.sshKeyPath ?? '',
+      wslSshKeyPath: a.wslSshKeyPath ?? '',
       name: a.name ?? '',
       email: a.email ?? '',
       token: a.token ?? '',
       encrypted: a.encrypted ?? false
     })),
     repoAccounts: s.repoAccounts ?? {},
-    prefs: s.prefs ?? {}
+    prefs: s.prefs ?? {},
+    workspaces: s.workspaces ?? [],
+    tabs: s.tabs ?? { paths: [], active: 0 }
   }
 }
 
@@ -121,6 +127,7 @@ export function saveAccount(input: AccountInput): Account {
     kind: input.kind,
     username: input.username.trim(),
     sshKeyPath: input.sshKeyPath.trim(),
+    wslSshKeyPath: (input.wslSshKeyPath ?? '').trim(),
     name: input.name.trim(),
     email: input.email.trim(),
     token,
@@ -192,4 +199,36 @@ export function setRepoAccount(repo: string, host: string, accountId: string | n
 
 export function repoAccountMap(repo: string): Record<string, string> {
   return load().repoAccounts[repo] ?? {}
+}
+
+// ---------------------------------------------------------------- workspaces & tabs
+
+export function workspaces(): Workspace[] {
+  return load().workspaces
+}
+
+export function saveWorkspace(w: { id?: string; name: string; repos: string[] }): Workspace {
+  const s = load()
+  const ws: Workspace = { id: w.id ?? randomUUID(), name: w.name.trim() || 'Workspace', repos: [...new Set(w.repos)] }
+  s.workspaces = s.workspaces.some((x) => x.id === ws.id)
+    ? s.workspaces.map((x) => (x.id === ws.id ? ws : x))
+    : [...s.workspaces, ws]
+  save(s)
+  return ws
+}
+
+export function deleteWorkspace(id: string) {
+  const s = load()
+  s.workspaces = s.workspaces.filter((x) => x.id !== id)
+  save(s)
+}
+
+export function tabs() {
+  return load().tabs
+}
+
+export function setTabs(t: { paths: (string | null)[]; active: number }) {
+  const s = load()
+  s.tabs = t
+  save(s)
 }

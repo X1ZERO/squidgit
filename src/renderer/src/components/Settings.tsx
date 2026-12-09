@@ -10,6 +10,7 @@ const EMPTY: AccountInput = {
   username: '',
   token: '',
   sshKeyPath: '',
+  wslSshKeyPath: '',
   name: '',
   email: ''
 }
@@ -85,6 +86,7 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
                       {a.host}
                       {a.hasToken && ' · token'}
                       {a.sshKeyPath && ' · ssh key'}
+                      {a.wslSshKeyPath && ' · WSL ssh key'}
                       {a.email && ` · commits as ${a.name || ''} <${a.email}>`}
                     </span>
                   </div>
@@ -180,6 +182,12 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
                   Browse…
                 </button>
               </div>
+            </label>
+            <label className="field">
+              <span>
+                SSH key inside WSL (optional) <span className="muted small">for repos in WSL2, e.g. ~/.ssh/id_ed25519_work</span>
+              </span>
+              <input placeholder="~/.ssh/id_ed25519" value={form.wslSshKeyPath} onChange={(e) => setForm({ ...form, wslSshKeyPath: e.target.value })} spellCheck={false} />
             </label>
             <div className="row-fields">
               <label className="field">

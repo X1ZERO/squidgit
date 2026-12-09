@@ -286,3 +286,57 @@ test('clone creates nested folders', async () => {
   assert.equal(git.repoNameFromUrl('git@github.com:mez/my-app.git'), 'my-app')
   assert.equal(git.repoNameFromUrl('https://gitlab.com/g/sub/x/'), 'x')
 })
+
+test('WSL2 repos run through wsl.exe with translated paths', { skip: process.platform === 'win32' test('WSL2 repos run through wsl.exe with translated paths', async () => {test('WSL2 repos run through wsl.exe with translated paths', async () => { 'fake wsl.exe is a node script' }, async () => {
+  const { parseWslPath, toUnc, normalizeWslPath, windowsToMnt } = await import('../src/shared/wsl.ts')
+  assert.deepEqual(parseWslPath('\\\\wsl$\\Ubuntu\\home\\mez\\app'), { distro: 'Ubuntu', linux: '/home/mez/app' })
+  assert.deepEqual(parseWslPath('//wsl.localhost/Ubuntu-22.04/'), { distro: 'Ubuntu-22.04', linux: '/' })
+  assert.equal(parseWslPath('C:\\code\\app'), null)
+  assert.equal(normalizeWslPath('\\\\wsl$\\Ubuntu\\home\\mez'), '\\\\wsl.localhost\\Ubuntu\\home\\mez')
+  assert.equal(windowsToMnt('C:\\Users\\mez\\.ssh\\id'), '/mnt/c/Users/mez/.ssh/id')
+  assert.equal(git.wslEnv('FOO/p', ['GIT_EDITOR', 'FOO']), 'FOO/p:GIT_EDITOR')
+
+  const log = join(mkdtempSync(join(tmpdir(), 'squidgit-wsllog-')), 'calls.txt')
+  process.env.SQUIDGIT_WSL_EXE = join(process.cwd(), 'tests', 'fake-wsl.mjs')
+  process.env.SQUIDGIT_TEST_WSL_ROOT = '/'
+  process.env.FAKE_WSL_LOG = log
+  try {
+    // a repo that lives "inside the distro"
+    const linuxDir = await newRepo()
+    const repo = toUnc('Ubuntu', linuxDir)
+    assert.equal(await git.repoRoot(repo), repo)
+
+    writeFileSync(join(linuxDir, 'a.txt'), 'a\n')
+    assert.equal((await git.status(repo)).files[0].untracked, true)
+    assert.match(await git.diff(repo, { path: 'a.txt', untracked: true }), /\+a/)
+    await git.stage(repo, ['a.txt'])
+    await git.commit(repo, 'from windows via wsl', false)
+    assert.equal((await git.log(repo, 5))[0].subject, 'from windows via wsl')
+
+    // worktrees come back as \\wsl.localhost paths and can be removed by that path
+    const wt = toUnc('Ubuntu', linuxDir + '-wt/feature')
+    const created = await git.addWorktree(repo, wt, { branch: 'feature', newBranch: true, startPoint: 'HEAD' })
+    assert.equal(created, wt)
+    const list = await git.worktrees(repo)
+    assert.deepEqual(list.map((w) => w.path), [repo, wt])
+    assert.equal((await git.branches(repo)).find((b) => b.name === 'feature')?.worktreePath, wt)
+    await git.removeWorktree(repo, wt, false)
+
+    // operations that inspect .git files through the share
+    writeFileSync(join(linuxDir, 'junk.txt'), 'x')
+    await git.discard(repo, [], ['junk.txt'])
+    assert.equal((await git.status(repo)).files.length, 0)
+    await assert.rejects(git.discard(repo, [], ['../escape']))
+
+    // clone into a distro path, creating the folders
+    const target = toUnc('Ubuntu', join(mkdtempSync(join(tmpdir(), 'squidgit-wslc-')), 'org', 'proj'))
+    await git.clone(linuxDir, target)
+    assert.equal((await git.log(target, 1))[0].subject, 'from windows via wsl')
+
+    assert.match(readFileSync(log, 'utf8'), /^Ubuntu \//m)
+  } finally {
+    delete process.env.SQUIDGIT_WSL_EXE
+    delete process.env.SQUIDGIT_TEST_WSL_ROOT
+    delete process.env.FAKE_WSL_LOG
+  }
+})

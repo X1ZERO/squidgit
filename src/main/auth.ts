@@ -11,16 +11,29 @@
 import * as git from './git'
 import { resolveAccount, type FullAccount } from './settings'
 import { parseRemoteUrl } from '../shared/remoteUrl'
+import { isWslPath, windowsToMnt } from '../shared/wsl.ts'
 
 function basicUser(a: FullAccount): string {
   if (a.username) return a.username
   return a.kind === 'gitlab' ? 'oauth2' : 'x-access-token'
 }
 
-const sshQuote = (p: string) => `"${p.replace(/\\/g, '/').replace(/"/g, '\\"')}"`
+const sshQuote = (p: string) => {
+  const clean = p.replace(/\\/g, '/')
+  // keep ~ outside the quotes so the shell git uses for GIT_SSH_COMMAND expands it
+  if (clean.startsWith('~/')) return `~/"${clean.slice(2).replace(/"/g, '\\"')}"`
+  return `"${clean.replace(/"/g, '\\"')}"`
+}
+
+/** The ssh key to use; inside WSL prefer the WSL key, else map C:\... to /mnt/c/... */
+function keyFor(a: FullAccount, wsl: boolean): string {
+  if (!wsl) return a.sshKeyPath
+  if (a.wslSshKeyPath) return a.wslSshKeyPath
+  return a.sshKeyPath ? (windowsToMnt(a.sshKeyPath) ?? a.sshKeyPath) : ''
+}
 
 /** Environment for a set of accounts. `sshAccount` decides which key ssh uses. */
-export function envFor(accounts: FullAccount[], sshAccount: FullAccount | null): Record<string, string> {
+export function envFor(accounts: FullAccount[], sshAccount: FullAccount | null, wsl = false): Record<string, string> {
   const env: Record<string, string> = {}
   let i = 0
   const seen = new Set<string>()
@@ -33,9 +46,8 @@ export function envFor(accounts: FullAccount[], sshAccount: FullAccount | null):
     i++
   }
   if (i > 0) env.GIT_CONFIG_COUNT = String(i)
-  if (sshAccount?.sshKeyPath) {
-    env.GIT_SSH_COMMAND = `ssh -i ${sshQuote(sshAccount.sshKeyPath)} -o IdentitiesOnly=yes`
-  }
+  const key = sshAccount ? keyFor(sshAccount, wsl) : ''
+  if (key) env.GIT_SSH_COMMAND = `ssh -i ${sshQuote(key)} -o IdentitiesOnly=yes`
   return env
 }
 
@@ -52,16 +64,17 @@ export async function envForRepo(repo: string, remote: string | null): Promise<R
       const { account } = resolveAccount(repo, parsed.host)
       if (!account) continue
       accounts.push(account)
-      if (!/^https?:/i.test(url) && account.sshKeyPath) sshAccounts.push(account)
+      if (!/^https?:/i.test(url) && keyFor(account, isWslPath(repo))) sshAccounts.push(account)
     }
   }
   // Only set an ssh key when it is unambiguous for this command.
-  const keys = new Set(sshAccounts.map((a) => a.sshKeyPath))
-  return envFor(accounts, keys.size === 1 ? sshAccounts[0] : null)
+  const wsl = isWslPath(repo)
+  const keys = new Set(sshAccounts.map((a) => keyFor(a, wsl)))
+  return envFor(accounts, keys.size === 1 ? sshAccounts[0] : null, wsl)
 }
 
 /** Credentials for cloning `url` with a specific account. */
-export function envForClone(url: string, account: FullAccount | null): Record<string, string> {
+export function envForClone(url: string, account: FullAccount | null, target: string): Record<string, string> {
   if (!account) return {}
-  return envFor([account], /^https?:/i.test(url) ? null : account)
+  return envFor([account], /^https?:/i.test(url) ? null : account, isWslPath(target))
 }

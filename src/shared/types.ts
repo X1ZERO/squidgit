@@ -75,6 +75,32 @@ export interface Tag {
 export interface RepoInfo {
   path: string
   name: string
+  /** set for repos inside a WSL2 distro */
+  wslDistro?: string
+}
+
+export interface Workspace {
+  id: string
+  name: string
+  repos: string[]
+}
+
+/** One-line status for dashboards. */
+export interface RepoSummary {
+  path: string
+  name: string
+  wslDistro?: string
+  branch: string | null
+  head: string | null
+  upstream: string | null
+  ahead: number
+  behind: number
+  changes: number
+  conflicts: number
+  operation: RepoOperation
+  stashes: number
+  lastCommit: { subject: string; date: number } | null
+  error?: string
 }
 
 export type ProviderKind = 'github' | 'gitlab' | 'other'
@@ -88,6 +114,8 @@ export interface Account {
   username: string
   hasToken: boolean
   sshKeyPath: string
+  /** key path inside WSL distros, e.g. ~/.ssh/id_ed25519_work (Windows keys on /mnt/c have unsafe permissions) */
+  wslSshKeyPath: string
   name: string // commit author name (optional)
   email: string // commit author email (optional)
 }
@@ -101,6 +129,7 @@ export interface AccountInput {
   /** empty = keep the existing token when editing */
   token: string
   sshKeyPath: string
+  wslSshKeyPath: string
   name: string
   email: string
 }

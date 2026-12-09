@@ -17,6 +17,9 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Multi-select commits** (Ctrl/⌘-click, Shift-click) to cherry-pick or revert several at once. You can reset the current branch (soft/mixed/hard), reset *another* branch to any commit, or reset to upstream.
 - **Merge pull requests** from the app: merge, squash or rebase, and optionally delete the source branch.
 - **Detective mode** (🔍): file history across renames, blame (at any commit), and "find the commits that added or removed this text" (`git log -S`), optionally limited to a path.
+- **Tabs**: keep many repos open. Background tabs stop polling and refresh when you switch back, and tabs are restored on the next launch. Shortcuts: `Ctrl/⌘+T` new tab, `Ctrl/⌘+W` close, `Ctrl+Tab` next, `Ctrl/⌘+1…9` jump. Drag tabs to reorder; middle-click closes.
+- **Workspaces**: named groups of repos (for example one per client) on the Home tab, with a live status table (branch, ahead/behind, changes, conflicts, stashes, last commit), **Open all** as tabs, and **Fetch all**.
+- **WSL2 repos (Windows)**: open `\\wsl.localhost\<distro>\…` (or use **🐧 Open WSL repo**). Git runs *inside* the distro through `wsl.exe`, so it's fast and uses your Linux git config, SSH keys and file modes, with no "dubious ownership" errors and no fake CRLF/chmod changes. Paths are translated both ways, so worktrees, blame and history all work. Clone can target a WSL distro directly. Accounts work there too: tokens are forwarded with `WSLENV`, and each account can have a separate *SSH key inside WSL*.
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
 ## Requirements
@@ -63,10 +66,18 @@ Open **⚙ Settings → Accounts → Add account**. HTTPS remotes use the token;
 
 Tokens are encrypted with the OS keychain (`safeStorage`) and are used only for the PR/MR API. Push, pull and fetch keep using your normal git credentials: SSH keys, or the macOS Keychain / Git Credential Manager on Windows.
 
+## WSL2 notes
+
+- Install git inside the distro (`sudo apt install git`). Squidgit tells you if it's missing.
+- For SSH remotes, set **SSH key inside WSL** on the account (for example `~/.ssh/id_ed25519_work`). Keys on `/mnt/c` usually have permissions too open for ssh.
+- WSL repos in your recent list don't wake the distro until you open them.
+
 ## Shortcuts
 
 | Key | Action |
 |---|---|
+| `Ctrl/⌘ + T` / `W` | New tab / close tab |
+| `Ctrl + Tab`, `Ctrl/⌘ + 1…9` | Switch tabs |
 | `Ctrl/⌘ + Enter` | Commit |
 | `Ctrl/⌘ + R` | Refresh |
 | `Esc` | Close diff |
@@ -83,8 +94,9 @@ src/main/auth.ts       per-repo credentials for git network commands
 src/main/index.ts      Electron window + IPC
 src/shared/graph.ts    commit-graph lane layout
 src/shared/diff.ts     diff parser + hunk/line patch builder
+src/shared/wsl.ts      WSL path translation
 src/renderer/          React UI (FileHistory.tsx = detective mode)
-tests/                 node:test suite (runs real git in temp repos)
+tests/                 node:test suite (real git in temp repos; fake-wsl.mjs emulates wsl.exe)
 ```
 
 `npm test` runs the git-layer tests. `npm run typecheck` checks types.
