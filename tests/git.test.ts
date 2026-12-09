@@ -287,7 +287,7 @@ test('clone creates nested folders', async () => {
   assert.equal(git.repoNameFromUrl('https://gitlab.com/g/sub/x/'), 'x')
 })
 
-test('WSL2 repos run through wsl.exe with translated paths', { skip: process.platform === 'win32' test('WSL2 repos run through wsl.exe with translated paths', async () => {test('WSL2 repos run through wsl.exe with translated paths', async () => { 'fake wsl.exe is a node script' }, async () => {
+test('WSL2 repos run through wsl.exe with translated paths', { skip: process.platform === 'win32' ? 'fake wsl.exe is a node script' : false }, async () => {
   const { parseWslPath, toUnc, normalizeWslPath, windowsToMnt } = await import('../src/shared/wsl.ts')
   assert.deepEqual(parseWslPath('\\\\wsl$\\Ubuntu\\home\\mez\\app'), { distro: 'Ubuntu', linux: '/home/mez/app' })
   assert.deepEqual(parseWslPath('//wsl.localhost/Ubuntu-22.04/'), { distro: 'Ubuntu-22.04', linux: '/' })
