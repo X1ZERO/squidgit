@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell, Menu } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, Menu, nativeImage } from 'electron'
 import { basename, join, posix } from 'node:path'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -18,6 +18,14 @@ if (process.platform === 'darwin') {
 }
 
 let win: BrowserWindow | null = null
+
+/** App icon for the window/taskbar (Windows, Linux) and the macOS Dock in dev mode. */
+function appIconPath(): string | undefined {
+  const candidates = app.isPackaged
+    ? [join(process.resourcesPath, 'icon.png')]
+    : [join(__dirname, '../../build/icon.png'), join(process.cwd(), 'build/icon.png')]
+  return candidates.find((p) => existsSync(p))
+}
 
 function info(path: string): RepoInfo {
   const w = parseWslPath(path)
@@ -306,6 +314,7 @@ function createWindow() {
     title: 'Squidgit',
     backgroundColor: settings.prefs().theme === 'dark' ? '#1c1a2e' : '#fbf8ff',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    icon: appIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -321,7 +330,12 @@ function createWindow() {
   else win.loadFile(join(__dirname, '../renderer/index.html'))
 }
 
+if (process.platform === 'win32') app.setAppUserModelId('dev.mez.squidgit')
+
 app.whenReady().then(() => {
+  // in dev the Dock would show Electron's icon; packaged builds use icon.icns
+  const icon = appIconPath()
+  if (process.platform === 'darwin' && !app.isPackaged && icon) app.dock?.setIcon(nativeImage.createFromPath(icon))
   // Our own shortcuts use Cmd/Ctrl+W (close tab), +T (new tab) and +R (refresh),
   // so replace Electron's default menu, which binds them to window close / reload.
   if (process.platform === 'darwin') {

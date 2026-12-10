@@ -1,7 +1,7 @@
 {
   "name": "squidgit",
   "productName": "Squidgit",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "A lightweight, free Git GUI: commit graph, staging, branches, multi-remote and GitHub/GitLab pull requests.",
   "author": "Mez",
   "license": "MIT",
@@ -15,7 +15,7 @@
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist": "npm run build && electron-builder --publish never",
-    "dist:linux-to-win": "npm run build && electron-builder --win zip -c.win.signAndEditExecutable=false --publish never"
+    "dist:linux-to-win": "npm run build && electron-builder --win zip --publish never"
   },
   "build": {
     "appId": "dev.mez.squidgit",
@@ -65,14 +65,25 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Squidgit-${version}-win-${arch}.${ext}"
+      "artifactName": "Squidgit-${version}-win-${arch}.${ext}",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Squidgit-Setup-${version}.${ext}"
     },
-    "artifactName": "Squidgit-${version}-${arch}.${ext}"
+    "artifactName": "Squidgit-${version}-${arch}.${ext}",
+    "afterPack": "build/after-pack.cjs",
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "linux": {
+      "icon": "build/icon.png"
+    }
   },
   "devDependencies": {
     "@fontsource/fredoka": "^5.3.1",
@@ -87,6 +98,7 @@
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "resedit": "^3.1.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
   },
