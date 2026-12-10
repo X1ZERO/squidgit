@@ -5,6 +5,7 @@ import { RepoView } from './components/RepoView'
 import { TabBar } from './components/TabBar'
 import { api } from './lib/repo'
 import { errorText, useUi } from './lib/ui'
+import { applyTheme } from './lib/theme'
 
 export interface Tab {
   id: number
@@ -19,6 +20,10 @@ export function App() {
   const [tabs, setTabs] = useState<Tab[]>([])
   const [active, setActive] = useState(0)
   const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    api.prefs().then((p) => applyTheme(p.theme))
+  }, [])
   const tabsRef = useRef(tabs)
   tabsRef.current = tabs
 

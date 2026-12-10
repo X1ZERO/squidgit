@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Account, AccountInput, Prefs, ProviderKind } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
+import { applyTheme } from '../lib/theme'
 
 const EMPTY: AccountInput = {
   label: '',
@@ -45,7 +46,11 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
     }
   }
 
-  const updatePrefs = async (p: Partial<Prefs>) => setPrefs(await api.setPrefs(p))
+  const updatePrefs = async (p: Partial<Prefs>) => {
+    const next = await api.setPrefs(p)
+    setPrefs(next)
+    if (p.theme) applyTheme(next.theme)
+  }
 
   const tokenUrl =
     form?.kind === 'github'
@@ -214,6 +219,14 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
 
         {tab === 'prefs' && prefs && (
           <>
+            <label className="field">
+              <span>Theme</span>
+              <select value={prefs.theme} onChange={(e) => updatePrefs({ theme: e.target.value as Prefs['theme'] })}>
+                <option value="light">Pastel light</option>
+                <option value="dark">Pastel dark</option>
+                <option value="system">Match my system</option>
+              </select>
+            </label>
             <label className="field">
               <span>When switching branches with uncommitted changes</span>
               <select value={prefs.autoStash} onChange={(e) => updatePrefs({ autoStash: e.target.value as Prefs['autoStash'] })}>

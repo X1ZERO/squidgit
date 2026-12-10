@@ -3,6 +3,7 @@ import type { BlameLine, FileHistoryEntry } from '@shared/types'
 import { api, fullDate, laneColor, relativeTime } from '../lib/repo'
 import { errorText } from '../lib/ui'
 import { DiffView } from './DiffView'
+import { useTheme } from '../lib/theme'
 
 interface Props {
   repo: string
@@ -151,6 +152,7 @@ function Blame(props: { repo: string; path: string; rev: string | null; onRev: (
   const [lines, setLines] = useState<BlameLine[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
+  useTheme()
 
   useEffect(() => {
     setLines(null)

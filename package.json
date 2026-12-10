@@ -1,7 +1,7 @@
 {
   "name": "squidgit",
   "productName": "Squidgit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A lightweight, free Git GUI: commit graph, staging, branches, multi-remote and GitHub/GitLab pull requests.",
   "author": "Mez",
   "license": "MIT",
@@ -75,6 +75,8 @@
     "artifactName": "Squidgit-${version}-${arch}.${ext}"
   },
   "devDependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

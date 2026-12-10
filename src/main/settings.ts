@@ -80,6 +80,7 @@ export function forgetRecent(path: string) {
 export function prefs(): Prefs {
   const p = load().prefs
   return {
+    theme: p.theme ?? 'light',
     autoStash: p.autoStash ?? 'carry',
     cloneDir: p.cloneDir || join(app.getPath('home'), 'Projects'),
     cloneByOwner: p.cloneByOwner ?? false

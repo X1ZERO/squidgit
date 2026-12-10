@@ -14,6 +14,7 @@ import { DiffView, type DiffMode } from './DiffView'
 import { FileHistory } from './FileHistory'
 import { PullRequests } from './PullRequests'
 import { Settings } from './Settings'
+import { SquidMark } from './Logo'
 
 export type Selection =
   | { kind: 'wip' }
@@ -122,7 +123,10 @@ export function RepoView({
             <button onClick={onClose}>Back</button>
           </>
         ) : (
-          'Loading…'
+          <>
+            <SquidMark />
+            <span>Loading {repo.name}…</span>
+          </>
         )}
       </div>
     )

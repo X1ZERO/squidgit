@@ -81,8 +81,13 @@ export function useRepoData(repo: string, limit: number, active = true) {
   return { data, error, refresh }
 }
 
-export const LANE_COLORS = ['#3fb6ff', '#ff6b9a', '#a3e05a', '#ffb547', '#b48cff', '#34d6c4', '#ff8a5c', '#e6d35a']
-export const laneColor = (i: number) => LANE_COLORS[i % LANE_COLORS.length]
+/** Pastel graph lanes; a little deeper on the light theme so lines stay visible on white. */
+const LANES_LIGHT = ['#9a7cf5', '#f27fb2', '#5fb3ee', '#3fbf8f', '#e9a93a', '#f5876a', '#3cbcc8', '#c27be8']
+const LANES_DARK = ['#b9a0ff', '#ffaad0', '#8ecbff', '#8fe3c0', '#ffd27a', '#ffb49a', '#7fdfe6', '#e0a8ff']
+export const laneColor = (i: number) => {
+  const lanes = document.documentElement.dataset.theme === 'dark' ? LANES_DARK : LANES_LIGHT
+  return lanes[i % lanes.length]
+}
 
 export function relativeTime(unixSeconds: number): string {
   const diff = Date.now() / 1000 - unixSeconds

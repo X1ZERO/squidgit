@@ -4,6 +4,7 @@ import { api, relativeTime } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
 import { Settings } from './Settings'
 import { CloneDialog } from './CloneDialog'
+import { Wordmark } from './Logo'
 
 type Ui = ReturnType<typeof useUi>
 
@@ -115,9 +116,7 @@ export function Home({ onOpen, onOpenMany, openPaths }: Props) {
     <div className="home">
       <div className="home-inner">
         <div className="home-head">
-          <div className="logo">
-            <span className="logo-mark">◉</span> Squidgit
-          </div>
+          <Wordmark />
           <div className="welcome-actions">
             <button className="primary" onClick={openFolder}>
               Open repository

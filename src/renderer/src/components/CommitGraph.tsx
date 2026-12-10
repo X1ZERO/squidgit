@@ -4,6 +4,7 @@ import type { Commit } from '@shared/types'
 import type { Actions } from '../lib/actions'
 import { api, fullDate, laneColor, relativeTime, splitRemoteRef, type RepoData } from '../lib/repo'
 import { errorText, useUi, type MenuItem } from '../lib/ui'
+import { useTheme } from '../lib/theme'
 import type { Selection } from './RepoView'
 
 const ROW_H = 28
@@ -39,6 +40,7 @@ function parseRefs(refs: string[], data: RepoData): Ref[] {
 
 export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadMore, onLoadMore }: Props) {
   const ui = useUi()
+  const theme = useTheme()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [height, setHeight] = useState(800)
@@ -241,7 +243,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
         }}
         onContextMenu={(e) => ui.menu(e, commitMenu(c))}
       >
-        <GraphCell row={row} width={graphW} merge={c.parents.length > 1} head={c.hash === data.status.head} />
+        <GraphCell row={row} width={graphW} merge={c.parents.length > 1} head={c.hash === data.status.head} theme={theme} />
         <div className="gmsg">
           {refs.map((r) => (
             <span
@@ -328,7 +330,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
   )
 }
 
-const GraphCell = memo(function GraphCell(props: { row: GraphRow; width: number; merge: boolean; head: boolean }) {
+const GraphCell = memo(function GraphCell(props: { row: GraphRow; width: number; merge: boolean; head: boolean; theme: string }) {
   const { row } = props
   const x = (i: number) => LANE_W / 2 + i * LANE_W
   const mid = ROW_H / 2
@@ -368,7 +370,7 @@ const GraphCell = memo(function GraphCell(props: { row: GraphRow; width: number;
         cy={mid}
         r={props.merge ? 3.5 : 5}
         fill={laneColor(row.col)}
-        stroke="var(--bg)"
+        style={{ stroke: 'var(--bg)' }}
         strokeWidth={1.5}
       />
     </svg>

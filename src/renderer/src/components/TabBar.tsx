@@ -3,6 +3,7 @@ import type { Tab } from '../App'
 import { api } from '../lib/repo'
 import { useUi } from '../lib/ui'
 import { addToWorkspace } from './Home'
+import { SquidMark } from './Logo'
 
 interface Props {
   tabs: Tab[]
@@ -62,7 +63,10 @@ export function TabBar(p: Props) {
               <span className="tab-name">{t.repo.name}</span>
             </>
           ) : (
-            <span className="tab-name muted">⌂ Home</span>
+            <>
+              <SquidMark className="tab-mark" />
+              <span className="tab-name muted">Home</span>
+            </>
           )}
           <button
             className="tab-x"

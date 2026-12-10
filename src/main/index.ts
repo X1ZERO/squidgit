@@ -303,7 +303,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 600,
     title: 'Squidgit',
-    backgroundColor: '#14161b',
+    backgroundColor: settings.prefs().theme === 'dark' ? '#1c1a2e' : '#fbf8ff',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

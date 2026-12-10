@@ -1,20 +1,67 @@
 :root {
-  --bg: #14161b;
-  --bg2: #1b1e25;
-  --bg3: #232731;
-  --bg4: #2c313d;
-  --line: #2f3440;
-  --text: #d9dde6;
-  --muted: #8a92a3;
-  --accent: #3fb6ff;
-  --accent-dim: #1d4f70;
-  --green: #5bd17a;
-  --red: #ff5f6d;
-  --yellow: #ffc04d;
-  --add-bg: rgba(91, 209, 122, 0.12);
-  --del-bg: rgba(255, 95, 109, 0.12);
-  --sel-bg: rgba(63, 182, 255, 0.28);
+  /* Pastel light (default) */
+  --bg: #fbf8ff;
+  --bg0: #f1ecfc;
+  --bg2: #ffffff;
+  --bg3: #f4f0fd;
+  --bg4: #e9e2fa;
+  --line: #e6e0f5;
+  --text: #2f2b5c;
+  --muted: #6b6590;
+  --accent: #b9a0ff;
+  --accent-hover: #c9b6ff;
+  --accent-dim: #ece5ff;
+  --accent-text: #6d4fd8;
+  --on-accent: #241d4f;
+  --green: #23935f;
+  --red: #d2486a;
+  --yellow: #a86f00;
+  --add-bg: #e8f8f0;
+  --del-bg: #ffecf1;
+  --sel-bg: #e0d5ff;
+  --warn-bg: #fff4dc;
+  --warn-line: #f2d99c;
+  --warn-text: #7f5300;
+  --info-bg: #eaf5ff;
+  --info-line: #cfe4f9;
+  --info-text: #23608f;
+  --hover: rgba(109, 79, 216, 0.05);
+  --overlay: rgba(47, 43, 92, 0.28);
+  --shadow: rgba(47, 43, 92, 0.16);
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  --round: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  /* Pastel dark */
+  --bg: #1c1a2e;
+  --bg0: #15131f;
+  --bg2: #23203a;
+  --bg3: #2c2848;
+  --bg4: #383257;
+  --line: #3a3558;
+  --text: #ece8ff;
+  --muted: #a8a2c8;
+  --accent: #b9a0ff;
+  --accent-hover: #cbb8ff;
+  --accent-dim: #3b3266;
+  --accent-text: #c9b6ff;
+  --on-accent: #241d4f;
+  --green: #8fe3c0;
+  --red: #ff9ab0;
+  --yellow: #ffd27a;
+  --add-bg: rgba(143, 227, 192, 0.12);
+  --del-bg: rgba(255, 154, 176, 0.12);
+  --sel-bg: rgba(185, 160, 255, 0.28);
+  --warn-bg: #3a3020;
+  --warn-line: #5a4a28;
+  --warn-text: #ffd27a;
+  --info-bg: #22304a;
+  --info-line: #33476b;
+  --info-text: #a6d8ff;
+  --hover: var(--hover);
+  --overlay: rgba(8, 6, 20, 0.55);
+  --shadow: var(--shadow);
   color-scheme: dark;
 }
 
@@ -30,7 +77,7 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', Roboto, sans-serif;
+  font: 13px/1.45 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', sans-serif;
   overflow: hidden;
   user-select: none;
 }
@@ -48,7 +95,7 @@ code {
   font-size: 12px;
 }
 a {
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
 }
 .muted {
@@ -66,7 +113,8 @@ button {
   background: var(--bg3);
   color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 10px;
+  font-weight: 600;
   padding: 6px 12px;
   font: inherit;
   cursor: pointer;
@@ -82,20 +130,20 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06121b;
-  font-weight: 600;
+  color: var(--on-accent);
+  font-weight: 700;
 }
 button.primary:hover:not(:disabled) {
-  background: #6cc7ff;
+  background: var(--accent-hover);
 }
 button.danger {
   color: var(--red);
 }
 button.primary.danger,
 .dialog button.danger[type='submit'] {
-  background: var(--red);
-  border-color: var(--red);
-  color: #1b0508;
+  background: #ffb3c4;
+  border-color: #ffb3c4;
+  color: #5a1430;
   font-weight: 600;
 }
 button.ghost {
@@ -115,8 +163,8 @@ select {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px 8px;
+  border-radius: 10px;
+  padding: 6px 10px;
   font: inherit;
   outline: none;
   width: 100%;
@@ -149,11 +197,27 @@ input[type='checkbox'] {
   -webkit-app-region: no-drag;
 }
 .logo {
-  font-size: 26px;
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--round);
+  font-size: 30px;
+  font-weight: 600;
+}
+.logo-git {
+  color: var(--accent-text);
+}
+.squid-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+h3, h4, .cp-subject, .ws-name {
+  font-family: var(--round);
+  font-weight: 600;
 }
 .logo-mark {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .welcome-actions {
   display: flex;
@@ -307,7 +371,7 @@ input[type='checkbox'] {
   top: 0;
   right: 2px;
   background: var(--accent);
-  color: #06121b;
+  color: var(--on-accent);
   border-radius: 8px;
   font-size: 9px;
   padding: 0 4px;
@@ -325,7 +389,7 @@ input[type='checkbox'] {
   gap: 4px;
 }
 .busy {
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 12px;
   animation: pulse 1s infinite alternate;
 }
@@ -339,9 +403,9 @@ input[type='checkbox'] {
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
-  background: #3a2c10;
-  color: var(--yellow);
-  border-bottom: 1px solid #5a4416;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-bottom: 1px solid var(--warn-line);
 }
 .op-banner span {
   flex: 1;
@@ -412,7 +476,7 @@ input[type='checkbox'] {
   padding-left: 12px;
 }
 .sb-item.current {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 .sb-icon {
@@ -422,10 +486,10 @@ input[type='checkbox'] {
   font-size: 11px;
 }
 .sb-item.current .sb-icon {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .prov.github {
-  color: #c9d1d9;
+  color: var(--text);
 }
 .prov.gitlab {
   color: #fc6d26;
@@ -488,7 +552,7 @@ input[type='checkbox'] {
   cursor: default;
 }
 .grow:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--hover);
 }
 .grow.selected {
   background: var(--accent-dim);
@@ -550,9 +614,12 @@ input[type='checkbox'] {
   line-height: 18px;
   cursor: pointer;
 }
+.ref {
+  border-radius: 8px !important;
+}
 .ref.current {
   background: var(--accent);
-  color: #06121b;
+  color: var(--on-accent);
   font-weight: 700;
   border-color: var(--accent) !important;
 }
@@ -561,7 +628,7 @@ input[type='checkbox'] {
 }
 .ref.tag {
   color: var(--yellow);
-  border-color: #6b5520 !important;
+  border-color: var(--warn-line) !important;
 }
 .wip-label {
   font-weight: 700;
@@ -654,7 +721,7 @@ input[type='checkbox'] {
 }
 .s-R,
 .s-C {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .s-\! {
   color: #fff;
@@ -731,9 +798,9 @@ input[type='checkbox'] {
   bottom: 12px;
   left: 12px;
   right: 12px;
-  background: #3a2c10;
-  color: var(--yellow);
-  border-color: #5a4416;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-line);
 }
 
 .commit-panel {
@@ -936,8 +1003,8 @@ input[type='checkbox'] {
 .notice {
   margin: 0 12px 8px;
   padding: 6px 10px;
-  background: #3a2c10;
-  color: var(--yellow);
+  background: var(--warn-bg);
+  color: var(--warn-text);
   border-radius: 6px;
   font-size: 12px;
 }
@@ -953,7 +1020,7 @@ input[type='checkbox'] {
   font-weight: 600;
 }
 .badge.github {
-  color: #c9d1d9;
+  color: var(--text);
 }
 .badge.gitlab {
   color: #fc6d26;
@@ -963,7 +1030,7 @@ input[type='checkbox'] {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
   display: grid;
   place-items: center;
   z-index: 50;
@@ -974,12 +1041,12 @@ input[type='checkbox'] {
   overflow: auto;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 18px;
+  border-radius: 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 20px 60px var(--shadow);
 }
 .dialog.wide {
   width: 560px;
@@ -1036,7 +1103,7 @@ input[type='checkbox'] {
   border-radius: 8px;
   padding: 4px;
   min-width: 200px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px var(--shadow);
   display: flex;
   flex-direction: column;
 }
@@ -1074,7 +1141,7 @@ input[type='checkbox'] {
   white-space: pre-wrap;
   font-size: 12px;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 20px var(--shadow);
   user-select: text;
   max-height: 200px;
   overflow: auto;
@@ -1113,8 +1180,8 @@ input[type='checkbox'] {
   font-size: 12px;
 }
 .seg button.on {
-  background: var(--accent-dim);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .small-seg button {
   padding: 1px 8px;
@@ -1128,9 +1195,9 @@ input[type='checkbox'] {
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
-  background: #16263a;
-  color: #9fd4ff;
-  border-bottom: 1px solid #23415f;
+  background: var(--info-bg);
+  color: var(--info-text);
+  border-bottom: 1px solid var(--info-line);
   font-size: 12px;
 }
 .wt-dir {
@@ -1142,7 +1209,7 @@ input[type='checkbox'] {
   padding: 0 6px;
   border-radius: 8px;
   background: var(--accent-dim);
-  color: #cfeaff;
+  color: var(--accent-text);
   max-width: 90px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1199,7 +1266,7 @@ input[type='checkbox'] {
   height: 100%;
 }
 .detective-pill {
-  color: #9fd4ff;
+  color: var(--info-text);
 }
 .det-split {
   flex: 1;
@@ -1241,7 +1308,7 @@ input[type='checkbox'] {
   padding-left: 22px;
 }
 .rename {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .det-diff {
   display: flex;
@@ -1274,7 +1341,7 @@ input[type='checkbox'] {
   border-top: 1px solid var(--line);
 }
 .blame-table tr.hl {
-  background: rgba(63, 182, 255, 0.08);
+  background: var(--hover);
 }
 .blame-table .age {
   width: 4px;
@@ -1290,7 +1357,7 @@ input[type='checkbox'] {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 .blame-table .who code {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .blame-table .bl-author {
   color: var(--text);
@@ -1330,7 +1397,7 @@ input[type='checkbox'] {
   gap: 2px;
   height: 36px;
   padding: 0 8px;
-  background: #0e1014;
+  background: var(--bg0);
   border-bottom: 1px solid var(--line);
   -webkit-app-region: drag;
   overflow-x: auto;
@@ -1506,4 +1573,43 @@ input[type='checkbox'] {
 }
 .badge.danger {
   color: var(--red);
+}
+
+/* ---------------------------------------------------------- v0.4: pastel brand */
+.home-head .logo .squid-mark {
+  width: 64px;
+  height: 64px;
+}
+.tab .tab-mark {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.loading .squid-mark {
+  width: 96px;
+  height: 96px;
+  animation: bob 1.6s ease-in-out infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.empty-card,
+.ws-card,
+.welcome-card,
+.hunk {
+  border-radius: 16px;
+}
+.toast {
+  border-radius: 12px;
+}
+.context-menu {
+  border-radius: 12px;
+}
+.grow.selected {
+  background: var(--accent-dim);
+}
+.dl.sel {
+  background: var(--sel-bg);
 }

@@ -145,7 +145,11 @@ export interface RepoAccount {
 
 export type AutoStashMode = 'carry' | 'keep' | 'off'
 
+export type ThemePref = 'light' | 'dark' | 'system'
+
 export interface Prefs {
+  /** pastel light, pastel dark, or follow the OS */
+  theme: ThemePref
   /** carry = stash, switch, re-apply; keep = leave changes parked on the old branch; off = plain git */
   autoStash: AutoStashMode
   cloneDir: string
