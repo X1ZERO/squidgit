@@ -2544,3 +2544,22 @@ body {
 .grow {
   font-size: 13.5px;
 }
+/* traced mascot is wider than tall; keep its proportions */
+.squid-mark svg {
+  object-fit: contain;
+}
+.sb-squid {
+  width: 170px;
+  height: 167px;
+  left: -2px;
+  bottom: -14px;
+}
+.tb-brand-mark {
+  width: 46px;
+  height: 45px;
+  margin-top: 0;
+}
+.home-head .logo .squid-mark {
+  width: 104px;
+  height: 102px;
+}
