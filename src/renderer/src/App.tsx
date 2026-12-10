@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RepoInfo } from '@shared/types'
 import { Home } from './components/Home'
 import { RepoView } from './components/RepoView'
-import { TabBar } from './components/TabBar'
+import { TitleBar } from './components/TitleBar'
+import { Settings } from './components/Settings'
 import { api } from './lib/repo'
 import { errorText, useUi } from './lib/ui'
-import { applyTheme } from './lib/theme'
+import { applyTheme, useTheme } from './lib/theme'
 
 export interface Tab {
   id: number
@@ -21,9 +22,20 @@ export function App() {
   const [active, setActive] = useState(0)
   const [ready, setReady] = useState(false)
 
+  const theme = useTheme()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
   useEffect(() => {
     api.prefs().then((p) => applyTheme(p.theme))
+    const open = () => setSettingsOpen(true)
+    window.addEventListener('squidgit:open-settings', open)
+    return () => window.removeEventListener('squidgit:open-settings', open)
   }, [])
+
+  const toggleTheme = async () => {
+    const next = await api.setPrefs({ theme: theme === 'dark' ? 'light' : 'dark' })
+    applyTheme(next.theme)
+  }
   const tabsRef = useRef(tabs)
   tabsRef.current = tabs
 
@@ -142,9 +154,12 @@ export function App() {
 
   return (
     <div className="app">
-      <TabBar
+      <TitleBar
         tabs={tabs}
         active={active}
+        theme={theme}
+        onSettings={() => setSettingsOpen(true)}
+        onToggleTheme={toggleTheme}
         onActivate={setActive}
         onClose={closeTab}
         onNew={addHomeTab}
@@ -160,6 +175,14 @@ export function App() {
           setActive(0)
         }}
       />
+      {settingsOpen && (
+        <Settings
+          onClose={() => {
+            setSettingsOpen(false)
+            window.dispatchEvent(new Event('squidgit:refresh'))
+          }}
+        />
+      )}
       <div className="app-body">
         {tabs.map((t, i) =>
           t.repo ? (

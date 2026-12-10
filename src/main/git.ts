@@ -942,6 +942,12 @@ export async function blame(repo: string, path: string, rev: string | null): Pro
   return lines
 }
 
+/** Tracked files (for the global search). */
+export async function listFiles(repo: string): Promise<string[]> {
+  const out = await run(repo, ['ls-files', '-z'])
+  return out.split('\0').filter(Boolean).slice(0, 50000)
+}
+
 export async function fileAt(repo: string, rev: string, path: string): Promise<string> {
   return run(repo, ['show', `${rev}:${path}`])
 }

@@ -1,33 +1,59 @@
 import { useState, type ReactNode } from 'react'
-import type { Branch } from '@shared/types'
+import {
+  Archive,
+  ChevronDown,
+  Cloud,
+  FileDiff,
+  FolderGit2,
+  FolderOpen,
+  GitBranch,
+  Plus,
+  RotateCw,
+  Settings as Gear,
+  Tag
+} from 'lucide-react'
+import type { Branch, RepoInfo } from '@shared/types'
 import type { Actions } from '../lib/actions'
 import { api, type RepoData } from '../lib/repo'
 import { useUi, type MenuItem } from '../lib/ui'
 import type { Selection } from './RepoView'
+import { SquidMark } from './Logo'
+
+type Nav = 'changes' | 'branches' | 'tags' | 'remotes' | 'stashes' | 'worktrees'
 
 interface Props {
+  repo: RepoInfo
   data: RepoData
   actions: Actions
+  selection: Selection
   onSelect: (s: Selection) => void
+  onOpenRepo: (path: string) => void
+  onHome: () => void
+  onRefresh: () => void
 }
 
-function Section(props: { title: string; count?: number; extra?: ReactNode; children: ReactNode; startOpen?: boolean }) {
-  const [open, setOpen] = useState(props.startOpen ?? true)
+function NavItem(p: { icon: ReactNode; label: string; count?: number; badge?: boolean; on: boolean; onClick: () => void }) {
   return (
-    <div className="sb-section">
-      <div className="sb-head" onClick={() => setOpen(!open)}>
-        <span className="chev">{open ? '▾' : '▸'}</span>
-        <span className="sb-title">{props.title}</span>
-        {props.count !== undefined && <span className="sb-count">{props.count}</span>}
-        <span onClick={(e) => e.stopPropagation()}>{props.extra}</span>
-      </div>
-      {open && <div className="sb-body">{props.children}</div>}
+    <button className={`nav-item ${p.on ? 'on' : ''}`} onClick={p.onClick} aria-current={p.on ? 'page' : undefined}>
+      <span className="nav-ic">{p.icon}</span>
+      <span className="nav-label">{p.label}</span>
+      {p.count !== undefined && p.count > 0 && <span className={p.badge ? 'nav-badge' : 'nav-count'}>{p.count}</span>}
+    </button>
+  )
+}
+
+function PanelHead(p: { title: string; action?: ReactNode }) {
+  return (
+    <div className="panel-head">
+      <span>{p.title}</span>
+      {p.action}
     </div>
   )
 }
 
-export function Sidebar({ data, actions, onSelect }: Props) {
+export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, onHome, onRefresh }: Props) {
   const ui = useUi()
+  const [nav, setNav] = useState<Nav>('branches')
   const [filter, setFilter] = useState('')
   const [openRemotes, setOpenRemotes] = useState<Record<string, boolean>>({})
   const match = (s: string) => !filter || s.toLowerCase().includes(filter.toLowerCase())
@@ -35,6 +61,41 @@ export function Sidebar({ data, actions, onSelect }: Props) {
   const local = data.branches.filter((b) => !b.remote && match(b.name))
   const current = data.status.branch
   const providerOf = (remote: string) => data.providers.find((p) => p.remote === remote)
+  const changes = data.status.files.length
+  const showChanges = selection.kind === 'wip' && nav === 'changes'
+
+  const menuBelow = (el: HTMLElement, items: MenuItem[]) => {
+    const r = el.getBoundingClientRect()
+    ui.menu({ clientX: r.left, clientY: r.bottom + 6, preventDefault: () => {} }, items)
+  }
+
+  const repoMenu = async (el: HTMLElement) => {
+    const recent = (await api.recentRepos()).filter((r) => r.path !== repo.path).slice(0, 10)
+    menuBelow(el, [
+      ...recent.map((x) => ({ label: `${x.wslDistro ? '🐧 ' : ''}${x.name}`, onClick: () => onOpenRepo(x.path) })),
+      ...(recent.length ? [{ separator: true }] : []),
+      {
+        label: 'Open repository…',
+        onClick: async () => {
+          const d = await api.pickFolder()
+          if (d) onOpenRepo(d)
+        }
+      },
+      { label: 'Show in folder', onClick: () => api.showInFolder(repo.path) },
+      { label: 'Close repo (back to Home)', onClick: onHome }
+    ])
+  }
+
+  const branchMenu = (el: HTMLElement) =>
+    menuBelow(el, [
+      ...data.branches
+        .filter((b) => !b.remote)
+        .slice(0, 15)
+        .map((b) => ({ label: `${b.current ? '✓ ' : '    '}${b.name}`, onClick: () => actions.checkout(b.name), disabled: b.current })),
+      { separator: true },
+      { label: 'New branch…', onClick: () => actions.createBranch() },
+      { label: 'All branches', onClick: () => setNav('branches') }
+    ])
 
   const localMenu = (b: Branch): MenuItem[] => [
     b.worktreePath && !b.current
@@ -71,24 +132,77 @@ export function Sidebar({ data, actions, onSelect }: Props) {
     { label: 'Delete on remote', danger: true, onClick: () => actions.deleteRemoteBranch(b) }
   ]
 
+
   return (
-    <div className="sidebar">
-      <input
-        className="sb-filter"
-        placeholder="Filter branches…"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      />
-      <div className="sb-scroll">
-        <Section
-          title="Local"
-          count={local.length}
-          extra={
-            <button className="icon-btn" title="New branch" onClick={() => actions.createBranch()}>
-              +
-            </button>
-          }
-        >
+    <aside className="sidebar">
+      <div className="sb-top">
+        <div className="sb-label">Repository</div>
+        <button className="picker" onClick={(e) => repoMenu(e.currentTarget)} title={repo.path}>
+          <FolderOpen size={16} aria-hidden="true" />
+          <span className="picker-name">
+            {repo.wslDistro && <span className="wsl-badge">🐧 </span>}
+            {repo.name}
+          </span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+        <div className="picker-row">
+          <button
+            className="picker"
+            onClick={(e) => branchMenu(e.currentTarget)}
+            title={data.status.upstream ? `tracking ${data.status.upstream}` : 'no upstream'}
+          >
+            <GitBranch size={16} aria-hidden="true" />
+            <span className="picker-name">{current ?? `detached @ ${data.status.head?.slice(0, 7) ?? '—'}`}</span>
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+          <button className="picker-icon" onClick={onRefresh} title="Refresh (Ctrl/Cmd+R)" aria-label="Refresh">
+            <RotateCw size={15} />
+          </button>
+        </div>
+      </div>
+
+      <nav className="sb-nav" aria-label="Repository sections">
+        <NavItem
+          icon={<FileDiff size={17} />}
+          label="Changes"
+          count={changes}
+          badge
+          on={showChanges}
+          onClick={() => {
+            setNav('changes')
+            onSelect({ kind: 'wip' })
+          }}
+        />
+        <NavItem icon={<GitBranch size={17} />} label="Branches" count={data.branches.filter((b) => !b.remote).length} on={nav === 'branches'} onClick={() => setNav('branches')} />
+        <NavItem icon={<Tag size={17} />} label="Tags" count={data.tags.length} on={nav === 'tags'} onClick={() => setNav('tags')} />
+        <NavItem icon={<Cloud size={17} />} label="Remotes" count={data.remotes.length} on={nav === 'remotes'} onClick={() => setNav('remotes')} />
+        <NavItem icon={<Archive size={17} />} label="Stashes" count={data.stashes.length} on={nav === 'stashes'} onClick={() => setNav('stashes')} />
+        <NavItem
+          icon={<FolderGit2 size={17} />}
+          label="Worktrees"
+          count={data.worktrees.length > 1 ? data.worktrees.length : undefined}
+          on={nav === 'worktrees'}
+          onClick={() => setNav('worktrees')}
+        />
+        <NavItem icon={<Gear size={17} />} label="Settings" on={false} onClick={() => window.dispatchEvent(new Event('squidgit:open-settings'))} />
+      </nav>
+
+      {nav !== 'changes' && (
+        <div className="sb-panel">
+          {(nav === 'branches' || nav === 'tags') && (
+            <input className="sb-filter" placeholder={nav === 'tags' ? 'Filter tags…' : 'Filter branches…'} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          )}
+          <div className="sb-scroll">
+            {nav === 'branches' && (
+              <>
+                <PanelHead
+                  title="Local"
+                  action={
+                    <button className="icon-btn" title="New branch" aria-label="New branch" onClick={() => actions.createBranch()}>
+                      <Plus size={14} />
+                    </button>
+                  }
+                />
           {local.map((b) => (
             <div
               key={b.name}
@@ -98,24 +212,43 @@ export function Sidebar({ data, actions, onSelect }: Props) {
               onContextMenu={(e) => ui.menu(e, localMenu(b))}
             >
               <span className="sb-icon" title={b.worktreePath && !b.current ? `open in worktree ${b.worktreePath}` : undefined}>
-                {b.current ? '●' : b.worktreePath ? '⧉' : '⑂'}
+                {b.current ? <span className="dot-current" /> : b.worktreePath ? <FolderGit2 size={13} /> : <GitBranch size={13} />}
               </span>
               <span className="sb-name">{b.name}</span>
               {b.ahead > 0 && <span className="ab up">↑{b.ahead}</span>}
               {b.behind > 0 && <span className="ab down">↓{b.behind}</span>}
             </div>
           ))}
-        </Section>
 
-        <Section
-          title="Remotes"
-          count={data.remotes.length}
-          extra={
-            <button className="icon-btn" title="Add remote" onClick={() => actions.addRemote()}>
-              +
-            </button>
-          }
-        >
+                {data.branches.some((b) => b.remote && match(b.name)) && <PanelHead title="Remote" />}
+                {data.branches
+                  .filter((b) => b.remote && match(b.name))
+                  .map((b) => (
+                    <div
+                      key={b.name}
+                      className="sb-item"
+                      title={b.name}
+                      onDoubleClick={() => actions.checkoutRemote(b)}
+                      onContextMenu={(e) => ui.menu(e, remoteBranchMenu(b))}
+                    >
+                      <span className="sb-icon">
+                        <Cloud size={13} />
+                      </span>
+                      <span className="sb-name">{b.name}</span>
+                    </div>
+                  ))}
+              </>
+            )}
+            {nav === 'remotes' && (
+              <>
+                <PanelHead
+                  title="Remotes"
+                  action={
+                    <button className="icon-btn" title="Add remote" aria-label="Add remote" onClick={() => actions.addRemote()}>
+                      <Plus size={14} />
+                    </button>
+                  }
+                />
           {data.remotes.length === 0 && <div className="sb-empty">No remotes</div>}
           {data.remotes.map((r) => {
             const open = openRemotes[r.name] ?? true
@@ -168,24 +301,26 @@ export function Sidebar({ data, actions, onSelect }: Props) {
                       onDoubleClick={() => actions.checkoutRemote(b)}
                       onContextMenu={(e) => ui.menu(e, remoteBranchMenu(b))}
                     >
-                      <span className="sb-icon">⑂</span>
+                      <span className="sb-icon"><GitBranch size={13} /></span>
                       <span className="sb-name">{b.shortName}</span>
                     </div>
                   ))}
               </div>
             )
           })}
-        </Section>
 
-        <Section
-          title="Worktrees"
-          count={data.worktrees.length}
-          extra={
-            <button className="icon-btn" title="New worktree" onClick={() => actions.addWorktree()}>
-              +
-            </button>
-          }
-        >
+              </>
+            )}
+            {nav === 'worktrees' && (
+              <>
+                <PanelHead
+                  title="Worktrees"
+                  action={
+                    <button className="icon-btn" title="New worktree" aria-label="New worktree" onClick={() => actions.addWorktree()}>
+                      <Plus size={14} />
+                    </button>
+                  }
+                />
           {data.worktrees.map((w) => (
             <div
               key={w.path}
@@ -205,7 +340,7 @@ export function Sidebar({ data, actions, onSelect }: Props) {
                 ])
               }
             >
-              <span className="sb-icon">{w.current ? '●' : '⧉'}</span>
+              <span className="sb-icon">{w.current ? <span className="dot-current" /> : <FolderGit2 size={13} />}</span>
               <span className="sb-name">
                 {w.branch ?? `detached ${w.head.slice(0, 7)}`}
                 <span className="wt-dir"> {w.main ? 'main' : w.path.split(/[\\/]/).pop()}</span>
@@ -214,16 +349,13 @@ export function Sidebar({ data, actions, onSelect }: Props) {
               {w.prunable && <span className="ab down" title="folder is missing">stale</span>}
             </div>
           ))}
-        </Section>
 
-        <Section title="Pull requests" startOpen>
-          <div className="sb-item" onClick={() => onSelect({ kind: 'prs' })}>
-            <span className="sb-icon">⇄</span>
-            <span className="sb-name">View & create</span>
-          </div>
-        </Section>
-
-        <Section title="Tags" count={data.tags.length} startOpen={false}>
+              </>
+            )}
+            {nav === 'tags' && (
+              <>
+                <PanelHead title="Tags" />
+                {data.tags.length === 0 && <div className="sb-empty">No tags</div>}
           {data.tags.filter((t) => match(t.name)).map((t) => (
             <div
               key={t.name}
@@ -239,13 +371,16 @@ export function Sidebar({ data, actions, onSelect }: Props) {
                 ])
               }
             >
-              <span className="sb-icon">⌂</span>
+              <span className="sb-icon"><Tag size={13} /></span>
               <span className="sb-name">{t.name}</span>
             </div>
           ))}
-        </Section>
 
-        <Section title="Stashes" count={data.stashes.length}>
+              </>
+            )}
+            {nav === 'stashes' && (
+              <>
+                <PanelHead title="Stashes" />
           {data.stashes.length === 0 && <div className="sb-empty">No stashes</div>}
           {data.stashes.map((s) => (
             <div
@@ -262,12 +397,24 @@ export function Sidebar({ data, actions, onSelect }: Props) {
                 ])
               }
             >
-              <span className="sb-icon">⇩</span>
+              <span className="sb-icon"><Archive size={13} /></span>
               <span className="sb-name">{s.message}</span>
             </div>
           ))}
-        </Section>
+
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className={`sb-art ${nav === 'changes' ? 'tall' : ''}`} aria-hidden="true">
+        <svg className="sb-waves" viewBox="0 0 240 70" preserveAspectRatio="none">
+          <path className="wave1" d="M0 30 C40 10 80 50 120 30 C160 10 200 50 240 28 V70 H0 Z" />
+          <path className="wave2" d="M0 46 C40 30 80 62 120 46 C160 30 200 62 240 44 V70 H0 Z" />
+        </svg>
+        <SquidMark className="sb-squid" />
       </div>
-    </div>
+    </aside>
   )
 }

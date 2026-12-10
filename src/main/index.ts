@@ -191,6 +191,7 @@ const handlers: Api = {
   fileHistory: git.fileHistory,
   blame: git.blame,
   fileAt: git.fileAt,
+  listFiles: git.listFiles,
   searchChanges: git.searchChanges,
 
   stage: git.stage,

@@ -5,9 +5,10 @@ import type { Actions } from '../lib/actions'
 import { api, fullDate, laneColor, relativeTime, splitRemoteRef, type RepoData } from '../lib/repo'
 import { errorText, useUi, type MenuItem } from '../lib/ui'
 import { useTheme } from '../lib/theme'
+import { Search } from 'lucide-react'
 import type { Selection } from './RepoView'
 
-const ROW_H = 28
+const ROW_H = 30
 const LANE_W = 14
 const OVERSCAN = 12
 
@@ -105,6 +106,20 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
     })
     return set
   }, [search, searchMode, pickaxe, data.commits])
+
+  // scroll to a commit picked in the global search
+  useEffect(() => {
+    const on = (e: Event) => {
+      const hash = (e as CustomEvent<string>).detail
+      const i = data.commits.findIndex((c) => c.hash === hash)
+      const el = scroller.current
+      if (i < 0 || !el) return
+      const y = (i + (data.status.files.length > 0 ? 1 : 0)) * ROW_H
+      el.scrollTo({ top: Math.max(0, y - el.clientHeight / 3), behavior: 'smooth' })
+    }
+    window.addEventListener('squidgit:reveal', on)
+    return () => window.removeEventListener('squidgit:reveal', on)
+  }, [data.commits, data.status.files.length])
 
   useEffect(() => {
     const el = scroller.current
@@ -281,39 +296,51 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
 
   return (
     <div className="graph">
-      <div className="graph-head">
-        <div style={{ width: graphW }} className="muted small">
-          graph
+      <div className="graph-tools">
+        <div className="pills" role="tablist">
+          <button
+            role="tab"
+            aria-selected={selection.kind !== 'wip'}
+            className={`pill ${selection.kind !== 'wip' ? 'on' : ''}`}
+            onClick={() => data.status.head && onSelect({ kind: 'commit', hash: data.status.head })}
+          >
+            Commits {data.status.ahead > 0 && <span className="pill-n">{data.status.ahead}</span>}
+          </button>
+          <button
+            role="tab"
+            aria-selected={selection.kind === 'wip'}
+            className={`pill ${selection.kind === 'wip' ? 'on' : ''}`}
+            onClick={() => onSelect({ kind: 'wip' })}
+          >
+            Changes {data.status.files.length > 0 && <span className="pill-n">{data.status.files.length}</span>}
+          </button>
         </div>
-        <div className="gmsg muted small">
-          <div className="seg small-seg">
-            <button className={searchMode === 'list' ? 'on' : ''} onClick={() => setSearchMode('list')} title="Search message, author, SHA, refs">
-              Commits
-            </button>
-            <button className={searchMode === 'changes' ? 'on' : ''} onClick={() => setSearchMode('changes')} title="Find commits that added or removed this text (git log -S)">
-              🔍 Changes
-            </button>
-          </div>
+        <label className="filter">
+          <Search size={15} aria-hidden="true" />
           <input
-            className="graph-search"
-            placeholder={searchMode === 'list' ? 'Search commits (message, author, SHA, ref)…' : 'Text that was added or removed…'}
+            placeholder={searchMode === 'list' ? 'Filter commits (message, author, SHA, ref)…' : 'Text that was added or removed…'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Filter commits"
           />
           {searchMode === 'changes' && (
-            <input className="graph-search path" placeholder="in path (optional)" value={pickPath} onChange={(e) => setPickPath(e.target.value)} />
+            <input className="filter-path" placeholder="in path…" value={pickPath} onChange={(e) => setPickPath(e.target.value)} aria-label="Limit to path" />
           )}
-          {pickaxe?.busy && <span className="muted small">searching…</span>}
-          {pickaxe?.error && <span className="error-text small">{pickaxe.error}</span>}
-          {filtered && !pickaxe?.busy && (
-            <span className="muted small">
-              {filtered.size} match{searchMode === 'changes' && pickaxe && pickaxe.hashes.size > filtered.size ? ` (${pickaxe.hashes.size - filtered.size} beyond loaded history)` : ''}
-            </span>
-          )}
-        </div>
-        <div className="gauthor muted small">author</div>
-        <div className="gdate muted small">date</div>
-        <div className="ghash muted small">sha</div>
+          <button
+            className={`chip ${searchMode === 'changes' ? 'on' : ''}`}
+            onClick={() => setSearchMode(searchMode === 'changes' ? 'list' : 'changes')}
+            title="Find commits that added or removed this text (git log -S)"
+          >
+            In diffs
+          </button>
+        </label>
+        {pickaxe?.busy && <span className="muted small">searching…</span>}
+        {pickaxe?.error && <span className="error-text small">{pickaxe.error}</span>}
+        {filtered && !pickaxe?.busy && (
+          <span className="muted small">
+            {filtered.size} match{searchMode === 'changes' && pickaxe && pickaxe.hashes.size > filtered.size ? ` (+${pickaxe.hashes.size - filtered.size} older)` : ''}
+          </span>
+        )}
       </div>
       <div className="graph-scroll" ref={scroller} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
         <div style={{ height: total * ROW_H + (canLoadMore ? 48 : 0), position: 'relative' }}>

@@ -22,6 +22,7 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Tabs**: keep many repos open. Background tabs stop polling and refresh when you switch back, and tabs are restored on the next launch. Shortcuts: `Ctrl/⌘+T` new tab, `Ctrl/⌘+W` close, `Ctrl+Tab` next, `Ctrl/⌘+1…9` jump. Drag tabs to reorder; middle-click closes.
 - **Workspaces**: named groups of repos (for example one per client) on the Home tab, with a live status table (branch, ahead/behind, changes, conflicts, stashes, last commit), **Open all** as tabs, and **Fetch all**.
 - **WSL2 repos (Windows)**: open `\\wsl.localhost\<distro>\…` (or use **🐧 Open WSL repo**). Git runs *inside* the distro through `wsl.exe`, so it's fast and uses your Linux git config, SSH keys and file modes, with no "dubious ownership" errors and no fake CRLF/chmod changes. Paths are translated both ways, so worktrees, blame and history all work. Clone can target a WSL distro directly. Accounts work there too: tokens are forwarded with `WSLENV`, and each account can have a separate *SSH key inside WSL*.
+- **Friendly layout**: title bar with tabs and a global search (`Ctrl/⌘+K`) for branches, commits and files; a sidebar with repo/branch pickers and Changes · Branches · Tags · Remotes · Stashes · Worktrees; an icon toolbar; Commits/Changes tabs; author avatars and an inline diff preview.
 - **Pastel look**: pastel light (default) and pastel dark themes, or match your system (Settings → Preferences), with rounded Nunito/Fredoka type and the squid mascot.
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
@@ -81,6 +82,7 @@ Tokens are encrypted with the OS keychain (`safeStorage`) and are used only for 
 |---|---|
 | `Ctrl/⌘ + T` / `W` | New tab / close tab |
 | `Ctrl + Tab`, `Ctrl/⌘ + 1…9` | Switch tabs |
+| `Ctrl/⌘ + K` | Search commits, branches, files |
 | `Ctrl/⌘ + Enter` | Commit |
 | `Ctrl/⌘ + R` | Refresh |
 | `Esc` | Close diff |

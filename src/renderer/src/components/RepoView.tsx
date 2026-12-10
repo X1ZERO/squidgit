@@ -13,7 +13,6 @@ import { MultiCommitPanel } from './MultiCommitPanel'
 import { DiffView, type DiffMode } from './DiffView'
 import { FileHistory } from './FileHistory'
 import { PullRequests } from './PullRequests'
-import { Settings } from './Settings'
 import { SquidMark } from './Logo'
 
 export type Selection =
@@ -49,7 +48,6 @@ export function RepoView({
   const [busy, setBusy] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection>({ kind: 'wip' })
   const [center, setCenter] = useState<Center | null>(null)
-  const [showSettings, setShowSettings] = useState(false)
   const actions = useActions(repo.path, data, refresh, setBusy, onOpenRepo)
 
   const diff = center?.kind === 'diff' ? center.diff : null
@@ -99,6 +97,26 @@ export function RepoView({
     if (active) document.title = `${repo.name}${data?.status.branch ? ` (${data.status.branch})` : ''} — Squidgit`
   }, [active, repo.name, data?.status.branch])
 
+  // global search picks and settings changes (only for the visible tab)
+  useEffect(() => {
+    if (!active) return
+    const onGoto = (e: Event) => {
+      const d = (e as CustomEvent<{ repo: string; kind: string; value: string }>).detail
+      if (d.repo !== repo.path) return
+      if (d.kind === 'file') return investigate(d.value, 'history')
+      setCenter(null)
+      setSelection({ kind: 'commit', hash: d.value })
+      setTimeout(() => window.dispatchEvent(new CustomEvent('squidgit:reveal', { detail: d.value })), 50)
+    }
+    const onRefresh = () => refresh()
+    window.addEventListener('squidgit:goto', onGoto)
+    window.addEventListener('squidgit:refresh', onRefresh)
+    return () => {
+      window.removeEventListener('squidgit:goto', onGoto)
+      window.removeEventListener('squidgit:refresh', onRefresh)
+    }
+  }, [active, repo.path, investigate, refresh])
+
   // keyboard shortcuts (only for the visible tab)
   useEffect(() => {
     if (!active) return
@@ -137,17 +155,18 @@ export function RepoView({
 
   return (
     <div className="repo" hidden={!active}>
-      <Toolbar
+      <Sidebar
         repo={repo}
         data={data}
-        busy={busy}
         actions={actions}
-        onSwitchRepo={onClose}
-        onSettings={() => setShowSettings(true)}
-        onPRs={() => select({ kind: 'prs' })}
-        onDetective={openDetective}
+        selection={selection}
+        onSelect={select}
+        onOpenRepo={onOpenRepo}
+        onHome={onClose}
         onRefresh={refresh}
       />
+      <div className="workspace">
+      <Toolbar data={data} busy={busy} actions={actions} onPRs={() => select({ kind: 'prs' })} onDetective={openDetective} />
       {otherWorktree && (
         <div className="wt-banner">
           Worktree <b>{otherWorktree.branch ?? otherWorktree.head.slice(0, 7)}</b> · {otherWorktree.path}
@@ -176,8 +195,7 @@ export function RepoView({
         </div>
       )}
       <div className="main">
-        <Sidebar data={data} actions={actions} onSelect={select} />
-        <div className="center">
+        <div className="center card">
           {center?.kind === 'diff' && (
             <DiffView
               repo={repo.path}
@@ -210,7 +228,7 @@ export function RepoView({
             />
           )}
         </div>
-        <div className="right">
+        <div className="right card">
           {selection.kind === 'wip' && (
             <StagingPanel
               repo={repo.path}
@@ -240,25 +258,17 @@ export function RepoView({
               data={data}
               actions={actions}
               initialBranch={selection.branch}
-              onSettings={() => setShowSettings(true)}
+              onSettings={() => window.dispatchEvent(new Event('squidgit:open-settings'))}
             />
           )}
           {selection.kind !== 'wip' && changes > 0 && (
-            <button className="wip-pill" onClick={() => select({ kind: 'wip' })}>
+            <button className="wip-pill primary" onClick={() => select({ kind: 'wip' })}>
               {changes} uncommitted change{changes === 1 ? '' : 's'} →
             </button>
           )}
         </div>
       </div>
-      {showSettings && (
-        <Settings
-          repo={repo.path}
-          onClose={() => {
-            setShowSettings(false)
-            refresh()
-          }}
-        />
-      )}
+      </div>
     </div>
   )
 }
