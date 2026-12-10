@@ -2409,3 +2409,138 @@ body {
   font-size: 12px;
   line-height: 1;
 }
+
+/* ---- v0.5.1: closer to the brand reference ---- */
+.ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ref.tag {
+  background: #fff3d6;
+  color: #8a5a00;
+}
+[data-theme='dark'] .ref.tag {
+  background: rgba(255, 210, 122, 0.14);
+  color: #ffd27a;
+}
+.ref.remote,
+.ref.local {
+  color: var(--accent-text);
+  border-color: var(--accent-dim) !important;
+  background: var(--accent-dim);
+}
+.gauthor {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.logo-words {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+.logo-tagline {
+  font-family: 'Nunito', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.home-head .logo .squid-mark {
+  width: 84px;
+  height: 84px;
+}
+.tb-brand-mark {
+  width: 40px;
+  height: 40px;
+  margin-top: -4px;
+}
+.squid-avatar {
+  flex: none;
+}
+.hl-kw {
+  color: #e05aa0;
+  font-weight: 600;
+}
+.hl-str {
+  color: #23935f;
+}
+.hl-num {
+  color: #c27a00;
+}
+.hl-com {
+  color: var(--muted);
+  font-style: italic;
+}
+.hl-pun {
+  color: var(--muted);
+}
+.hl-type {
+  color: #3b82c4;
+}
+[data-theme='dark'] .hl-kw {
+  color: #ff8fc0;
+}
+[data-theme='dark'] .hl-str {
+  color: #8fe3c0;
+}
+[data-theme='dark'] .hl-num {
+  color: #ffd27a;
+}
+[data-theme='dark'] .hl-type {
+  color: #8ecbff;
+}
+/* sidebar scene: squid holding its laptop on layered waves */
+.sb-art {
+  height: 160px;
+  overflow: hidden;
+  border-radius: 0 0 16px 16px;
+}
+.sb-waves {
+  height: 78px;
+}
+.wave1 {
+  fill: var(--wave1);
+}
+.wave2 {
+  fill: var(--wave2);
+}
+.sb-squid {
+  left: 4px;
+  bottom: -4px;
+  width: 150px;
+  height: 150px;
+  transform: rotate(-14deg);
+}
+.sb-spark {
+  position: absolute;
+  width: 5px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.7;
+}
+.sb-spark.s1 {
+  left: 150px;
+  top: 34px;
+  transform: rotate(25deg);
+}
+.sb-spark.s2 {
+  left: 160px;
+  top: 54px;
+  transform: rotate(70deg);
+  width: 4px;
+  height: 10px;
+}
+:root {
+  --wave1: #e2d8ff;
+  --wave2: #cdbdfd;
+}
+:root[data-theme='dark'] {
+  --wave1: #2a2350;
+  --wave2: #3b3170;
+}
+
+.grow {
+  font-size: 13.5px;
+}

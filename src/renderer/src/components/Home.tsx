@@ -116,7 +116,7 @@ export function Home({ onOpen, onOpenMany, openPaths }: Props) {
     <div className="home">
       <div className="home-inner">
         <div className="home-head">
-          <Wordmark />
+          <Wordmark tagline />
           <div className="welcome-actions">
             <button className="primary" onClick={openFolder}>
               Open repository

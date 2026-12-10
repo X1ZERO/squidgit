@@ -413,7 +413,9 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
           <path className="wave1" d="M0 30 C40 10 80 50 120 30 C160 10 200 50 240 28 V70 H0 Z" />
           <path className="wave2" d="M0 46 C40 30 80 62 120 46 C160 30 200 62 240 44 V70 H0 Z" />
         </svg>
-        <SquidMark className="sb-squid" />
+        <span className="sb-spark s1" />
+        <span className="sb-spark s2" />
+        <SquidMark className="sb-squid" calm />
       </div>
     </aside>
   )

@@ -5,7 +5,7 @@ import type { Actions } from '../lib/actions'
 import { api, fullDate, laneColor, relativeTime, splitRemoteRef, type RepoData } from '../lib/repo'
 import { errorText, useUi, type MenuItem } from '../lib/ui'
 import { useTheme } from '../lib/theme'
-import { Search } from 'lucide-react'
+import { Check, Cloud, Search, Tag } from 'lucide-react'
 import type { Selection } from './RepoView'
 
 const ROW_H = 30
@@ -277,7 +277,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
                 ui.menu(e, refMenu(r))
               }}
             >
-              {r.kind === 'tag' ? '⌂ ' : r.kind === 'remote' ? '☁ ' : r.kind === 'head' ? '✓ ' : ''}
+              {r.kind === 'tag' ? <Tag size={11} /> : r.kind === 'remote' ? <Cloud size={11} /> : r.kind === 'head' ? <Check size={11} strokeWidth={3} /> : null}
               {r.label}
             </span>
           ))}

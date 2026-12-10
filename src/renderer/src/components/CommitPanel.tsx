@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CommitDetails } from '@shared/types'
-import { api, copy, fullDate, laneColor } from '../lib/repo'
+import { api, copy, fullDate } from '../lib/repo'
 import { parseDiff } from '@shared/diff'
+import { SquidAvatar } from './Logo'
+import { highlight } from '../lib/highlight'
 import { errorText, useUi } from '../lib/ui'
 import type { Investigate, OpenDiff, Selection } from './RepoView'
 
@@ -24,11 +26,9 @@ export function Avatar({ name, size = 30 }: { name: string; size?: number }) {
     .join('')
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return (
-    <span className="avatar" style={{ width: size, height: size, background: laneColor(h % 8) }} aria-hidden="true">
-      {initials || '?'}
-    </span>
-  )
+  void initials
+  const pastel = ['#d4c2ff', '#ffc2dc', '#b8e0ff', '#bdf0d8', '#ffe2a6', '#ffcdb8', '#b5eef2', '#ecc6ff']
+  return <SquidAvatar color={pastel[h % pastel.length]} size={size} />
 }
 
 /** First lines of a file's change, shown under the file list. */
@@ -63,7 +63,7 @@ function DiffPreview({ repo, hash, path, oldPath, onOpen }: { repo: string; hash
         <div key={i} className={`pv-line ${l.type}`}>
           <span className="pv-no">{l.no ?? ''}</span>
           <span className="pv-sign">{l.type === 'add' ? '+' : l.type === 'del' ? '−' : ' '}</span>
-          <span className="pv-text">{l.text || ' '}</span>
+          <span className="pv-text">{highlight(l.text || ' ')}</span>
         </div>
       ))}
     </button>
