@@ -4,6 +4,8 @@ declare global {
   interface Window {
     api: Api
     platform: string
+    onZoom: (cb: (percent: number) => void) => () => void
+    onZoom: (cb: (percent: number) => void) => () => void
   }
 }
 

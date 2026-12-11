@@ -356,6 +356,28 @@ function createWindow() {
       sandbox: true
     }
   })
+  // Zoom: Ctrl/Cmd + '+' / '-' / '0' on every platform (Windows has no menu to carry them).
+  const wc = win.webContents
+  const applyZoom = (level: number) => {
+    const z = Math.max(-3, Math.min(4, Math.round(level * 2) / 2))
+    wc.setZoomLevel(z)
+    settings.setPrefs({ zoom: z })
+    wc.send('zoom-changed', Math.round(Math.pow(1.2, z) * 100))
+  }
+  wc.on('did-finish-load', () => wc.setZoomLevel(settings.prefs().zoom))
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || input.alt) return
+    if (!(process.platform === 'darwin' ? input.meta : input.control)) return
+    const k = input.key
+    if (k === '+' || k === '=' || input.code === 'NumpadAdd') applyZoom(wc.getZoomLevel() + 0.5)
+    else if (k === '-' || k === '_' || input.code === 'NumpadSubtract') applyZoom(wc.getZoomLevel() - 0.5)
+    else if (k === '0' || input.code === 'Numpad0') applyZoom(0)
+    else return
+    e.preventDefault()
+  })
+  // trackpad pinch / Ctrl+wheel
+  wc.setVisualZoomLevelLimits(1, 1)
+  wc.on('zoom-changed', (_e, dir) => applyZoom(wc.getZoomLevel() + (dir === 'in' ? 0.5 : -0.5)))
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
@@ -379,7 +401,7 @@ app.whenReady().then(() => {
         { role: 'editMenu' },
         {
           label: 'View',
-          submenu: [{ role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }]
+          submenu: [{ role: 'toggleDevTools' }, { type: 'separator' },  { role: 'togglefullscreen' }]
         },
         { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }
       ])

@@ -24,6 +24,19 @@ export function App() {
 
   const theme = useTheme()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [zoom, setZoom] = useState<number | null>(null)
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const off = window.onZoom?.((p) => {
+      setZoom(p)
+      clearTimeout(t)
+      t = setTimeout(() => setZoom(null), 1400)
+    })
+    return () => {
+      off?.()
+      clearTimeout(t)
+    }
+  }, [])
 
   useEffect(() => {
     api.prefs().then((p) => applyTheme(p.theme))
@@ -154,6 +167,7 @@ export function App() {
 
   return (
     <div className="app">
+      {zoom !== null && <div className="zoom-badge" role="status">{zoom}%</div>}
       <TitleBar
         tabs={tabs}
         active={active}

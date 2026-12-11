@@ -157,6 +157,8 @@ export interface Prefs {
   cloneDir: string
   /** clone into <cloneDir>/<host>/<owner>/<repo> */
   cloneByOwner: boolean
+  /** Electron zoom level: 0 = 100%, each step is about 20% */
+  zoom: number
 }
 
 export interface Worktree {

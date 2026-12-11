@@ -261,7 +261,7 @@ export async function log(repo: string, limit: number): Promise<Commit[]> {
     '--remotes',
     '--tags',
     ...((await hasHead(repo)) ? ['HEAD'] : []),
-    '--topo-order',
+    '--date-order',
     `-n${limit}`,
     `--format=${LOG_FORMAT}`
   ])

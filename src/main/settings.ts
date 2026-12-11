@@ -84,7 +84,8 @@ export function prefs(): Prefs {
     authorPhotos: p.authorPhotos ?? true,
     autoStash: p.autoStash ?? 'carry',
     cloneDir: p.cloneDir || join(app.getPath('home'), 'Projects'),
-    cloneByOwner: p.cloneByOwner ?? false
+    cloneByOwner: p.cloneByOwner ?? false,
+    zoom: typeof p.zoom === 'number' ? Math.max(-3, Math.min(4, p.zoom)) : 0
   }
 }
 

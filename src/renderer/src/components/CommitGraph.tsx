@@ -25,6 +25,61 @@ interface Props {
   onLoadMore: () => void
 }
 
+/** Column widths of the commit list (the message column takes the rest). */
+type Cols = { graph: number | null; author: number; date: number; sha: number }
+const COLS_KEY = 'squidgit.graphColumns'
+const DEFAULT_COLS: Cols = { graph: null, author: 170, date: 110, sha: 70 }
+const LIMITS = { graph: [40, 900], author: [60, 400], date: [60, 260], sha: [44, 200] } as const
+
+function loadCols(): Cols {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLS_KEY) ?? 'null')
+    if (v && typeof v === 'object') return { ...DEFAULT_COLS, ...v }
+  } catch {
+    /* storage unavailable */
+  }
+  return DEFAULT_COLS
+}
+function saveCols(c: Cols) {
+  try {
+    localStorage.setItem(COLS_KEY, JSON.stringify(c))
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Drag handle between two header columns. sign: +1 grows the column when dragged right, -1 when dragged left. */
+function Resizer(props: { onDrag: (dx: number) => void; onDone: () => void; onReset: () => void; title: string }) {
+  return (
+    <span
+      className="col-resizer"
+      title={props.title}
+      onDoubleClick={props.onReset}
+      onPointerDown={(e) => {
+        e.preventDefault()
+        const el = e.currentTarget
+        el.setPointerCapture(e.pointerId)
+        let last = e.clientX
+        document.body.classList.add('col-resizing')
+        const move = (ev: PointerEvent) => {
+          props.onDrag(ev.clientX - last)
+          last = ev.clientX
+        }
+        const up = () => {
+          el.removeEventListener('pointermove', move)
+          el.removeEventListener('pointerup', up)
+          el.removeEventListener('pointercancel', up)
+          document.body.classList.remove('col-resizing')
+          props.onDone()
+        }
+        el.addEventListener('pointermove', move)
+        el.addEventListener('pointerup', up)
+        el.addEventListener('pointercancel', up)
+      }}
+    />
+  )
+}
+
 type Ref = { label: string; kind: 'head' | 'local' | 'remote' | 'tag'; target: string }
 
 function parseRefs(refs: string[], data: RepoData): Ref[] {
@@ -53,6 +108,14 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
   const [pickPath, setPickPath] = useState('')
   const [pickaxe, setPickaxe] = useState<{ hashes: Set<string>; busy: boolean; error?: string } | null>(null)
   const anchor = useRef<number | null>(null)
+  const [cols, setCols] = useState<Cols>(loadCols)
+  const colsRef = useRef(cols)
+  colsRef.current = cols
+  // zoom changes CSS pixels per screen pixel, so convert pointer deltas
+  const resize = (key: keyof Cols, dx: number, current: number) => {
+    const [lo, hi] = LIMITS[key]
+    setCols((c) => ({ ...c, [key]: Math.round(Math.max(lo, Math.min(hi, (c[key] ?? current) + dx))) }))
+  }
 
   // "Find text" from the Detective dialog
   useEffect(() => {
@@ -86,7 +149,12 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
   const { rows, maxWidth } = useMemo(() => layoutGraph(data.commits), [data.commits])
   const hasWip = data.status.files.length > 0
   const headIndex = data.status.head ? data.commits.findIndex((c) => c.hash === data.status.head) : -1
-  const graphW = Math.max(2, Math.min(maxWidth, 16)) * LANE_W + 8
+  const fitW = Math.max(2, Math.min(maxWidth, 8)) * LANE_W + 6
+  const graphW = cols.graph ?? fitW
+  const fullW = Math.max(2, maxWidth) * LANE_W + 6
+  const clipped = fullW > graphW
+  const lanesShown = Math.floor((graphW - 6) / LANE_W)
+  const colStyle = { '--c-author': `${cols.author}px`, '--c-date': `${cols.date}px`, '--c-sha': `${cols.sha}px` } as React.CSSProperties
 
   const filtered = useMemo(() => {
     if (searchMode === 'changes') {
@@ -210,7 +278,8 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
           style={{ top }}
           onClick={() => onSelect({ kind: 'wip' })}
         >
-          <svg width={graphW} height={ROW_H} className="gsvg">
+          <div className="gcell" style={{ width: graphW }}>
+          <svg width={fullW} height={ROW_H} className="gsvg">
             <circle
               cx={LANE_W / 2 + col * LANE_W}
               cy={ROW_H / 2}
@@ -221,6 +290,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
               strokeDasharray="3 2"
             />
           </svg>
+          </div>
           <div className="gmsg">
             <span className="wip-label">// WIP</span>
             <span className="muted">
@@ -262,12 +332,21 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
         }}
         onContextMenu={(e) => ui.menu(e, commitMenu(c))}
       >
-        <GraphCell row={row} width={graphW} merge={c.parents.length > 1} head={c.hash === data.status.head} theme={theme} />
-        {c.parents.length < 2 && row.col < 16 && (
-          <span className="gnode" style={{ left: 10 + LANE_W / 2 + row.col * LANE_W - AV / 2 }}>
-            <AuthorAvatar name={c.author} email={c.email} size={AV} ring={laneColor(row.col)} />
-          </span>
-        )}
+        <div className={`gcell ${clipped ? 'clipped' : ''}`} style={{ width: graphW }}>
+          <GraphCell row={row} width={fullW} merge={c.parents.length > 1} head={c.hash === data.status.head} theme={theme} />
+          {c.parents.length < 2 && row.col < lanesShown && (
+            <span className="gnode" style={{ left: LANE_W / 2 + row.col * LANE_W - AV / 2 }}>
+              <AuthorAvatar name={c.author} email={c.email} size={AV} ring={laneColor(row.col)} />
+            </span>
+          )}
+          {row.col >= lanesShown && (
+            <span
+              className="goff"
+              style={{ background: laneColor(row.col) }}
+              title={`This commit is on lane ${row.col + 1}. Widen the graph column to see it.`}
+            />
+          )}
+        </div>
         <div className="gmsg">
           {refs.map((r) => (
             <span
@@ -361,7 +440,38 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
           </span>
         )}
       </div>
-      <div className="graph-scroll" ref={scroller} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
+      <div className="graph-cols" style={colStyle}>
+        <div className="gc-h gc-graph" style={{ width: graphW }}>
+          Graph
+          <Resizer
+            title="Drag to resize the graph. Double-click to fit."
+            onDrag={(dx) => resize('graph', dx, graphW)}
+            onDone={() => saveCols(colsRef.current)}
+            onReset={() => {
+              const next = { ...colsRef.current, graph: null }
+              setCols(next)
+              saveCols(next)
+            }}
+          />
+        </div>
+        <div className="gc-h gc-msg">Commit message</div>
+        {(['author', 'date', 'sha'] as const).map((k) => (
+          <div key={k} className={`gc-h gc-${k}`}>
+            <Resizer
+              title="Drag to resize. Double-click to reset."
+              onDrag={(dx) => resize(k, -dx, cols[k])}
+              onDone={() => saveCols(colsRef.current)}
+              onReset={() => {
+                const next = { ...colsRef.current, [k]: DEFAULT_COLS[k] }
+                setCols(next)
+                saveCols(next)
+              }}
+            />
+            {k === 'author' ? 'Author' : k === 'date' ? 'Date' : 'SHA'}
+          </div>
+        ))}
+      </div>
+      <div className="graph-scroll" ref={scroller} style={colStyle} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
         <div style={{ height: total * ROW_H + (canLoadMore ? 48 : 0), position: 'relative' }}>
           {rowsOut}
           {canLoadMore && (

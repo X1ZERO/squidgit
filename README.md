@@ -30,6 +30,13 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
 
+### 0.8.1
+- Commit graph uses date order, so busy repos with many merges (e.g. a long-lived `uat` branch) stay compact instead of spreading across dozens of lanes.
+- The graph stays inside its own column; lanes past the edge show as a coloured dot at the edge.
+- Resize columns by dragging the dividers in the header (Graph, Author, Date, SHA). Double-click a divider to reset. Widths are remembered.
+- Zoom: Ctrl/⌘ + `+` / `-`, and Ctrl/⌘ + `0` to reset. Zoom is remembered.
+- Code with tab indentation no longer pushes lines off to the right in previews.
+
 ### Project files (0.8.0)
 - **Sidebar → Files**: the whole working copy as a folder tree, not only changed files. Changed files get a status letter, folders show how many changes they contain, and "Changed" filters to just those.
 - Click a file to read it with line numbers and code colours; changed files open their diff. Every file has History and Blame.
