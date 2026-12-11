@@ -18,6 +18,7 @@ import { api, type RepoData } from '../lib/repo'
 import { useUi, type MenuItem } from '../lib/ui'
 import type { Selection } from './RepoView'
 import { SquidMark } from './Logo'
+import { dragRef, dropRef } from '../lib/dnd'
 
 type Nav = 'changes' | 'branches' | 'tags' | 'remotes' | 'stashes' | 'worktrees'
 
@@ -210,6 +211,8 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
               title={b.upstream ? `${b.name} → ${b.upstream}` : b.name}
               onDoubleClick={() => !b.current && actions.checkout(b.name)}
               onContextMenu={(e) => ui.menu(e, localMenu(b))}
+              {...dragRef({ name: b.name, remote: false })}
+              {...dropRef((src, e) => actions.dropRef(src, { kind: 'branch', name: b.name }, e))}
             >
               <span className="sb-icon" title={b.worktreePath && !b.current ? `open in worktree ${b.worktreePath}` : undefined}>
                 {b.current ? <span className="dot-current" /> : b.worktreePath ? <FolderGit2 size={13} /> : <GitBranch size={13} />}
@@ -230,6 +233,7 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
                       title={b.name}
                       onDoubleClick={() => actions.checkoutRemote(b)}
                       onContextMenu={(e) => ui.menu(e, remoteBranchMenu(b))}
+                      {...dragRef({ name: b.name, remote: true })}
                     >
                       <span className="sb-icon">
                         <Cloud size={13} />

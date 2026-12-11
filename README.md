@@ -23,6 +23,8 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Workspaces**: named groups of repos (for example one per client) on the Home tab, with a live status table (branch, ahead/behind, changes, conflicts, stashes, last commit), **Open all** as tabs, and **Fetch all**.
 - **WSL2 repos (Windows)**: open `\\wsl.localhost\<distro>\…` (or use **🐧 Open WSL repo**). Git runs *inside* the distro through `wsl.exe`, so it's fast and uses your Linux git config, SSH keys and file modes, with no "dubious ownership" errors and no fake CRLF/chmod changes. Paths are translated both ways, so worktrees, blame and history all work. Clone can target a WSL distro directly. Accounts work there too: tokens are forwarded with `WSLENV`, and each account can have a separate *SSH key inside WSL*.
 - **Friendly layout**: title bar with tabs and a global search (`Ctrl/⌘+K`) for branches, commits and files; a sidebar with repo/branch pickers and Changes · Branches · Tags · Remotes · Stashes · Worktrees; an icon toolbar; Commits/Changes tabs; author avatars and an inline diff preview.
+- **Undo / redo** (`Ctrl/⌘+Z`, `Ctrl/⌘+Shift+Z`): commit (changes come back staged), checkout, create/delete/rename branch, merge, rebase, cherry-pick, revert, pull, reset (a hard reset brings back your uncommitted work) and discard (files come back). It warns before undoing commits that are already pushed, and refuses while a merge or rebase is in progress.
+- **Drag-and-drop branches**: drag a branch pill (graph or sidebar) onto another branch to merge or rebase, or onto a commit to rebase or move the branch there. Each drop is a single undo step.
 - **Who committed, at a glance**: every commit in the graph shows its author's photo (Gravatar, or GitHub for `users.noreply.github.com` emails) or coloured initials. Each person in a repo gets their own colour. Photos are cached for a week and can be turned off in Settings → Preferences.
 - **Pastel look**: pastel light (default) and pastel dark themes, or match your system (Settings → Preferences), with rounded Nunito/Fredoka type and the squid mascot.
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
@@ -83,6 +85,7 @@ Tokens are encrypted with the OS keychain (`safeStorage`) and are used only for 
 |---|---|
 | `Ctrl/⌘ + T` / `W` | New tab / close tab |
 | `Ctrl + Tab`, `Ctrl/⌘ + 1…9` | Switch tabs |
+| `Ctrl/⌘ + Z` / `Ctrl/⌘ + Shift + Z` | Undo / redo |
 | `Ctrl/⌘ + K` | Search commits, branches, files |
 | `Ctrl/⌘ + Enter` | Commit |
 | `Ctrl/⌘ + R` | Refresh |
@@ -97,6 +100,7 @@ src/main/git.ts        git CLI wrapper (no shell, args passed safely)
 src/main/providers.ts  GitHub / GitLab REST APIs
 src/main/settings.ts   recent repos, accounts (encrypted), prefs
 src/main/auth.ts       per-repo credentials for git network commands
+src/main/history.ts    undo / redo (snapshots of HEAD and branches around each action)
 src/main/index.ts      Electron window + IPC
 src/shared/graph.ts    commit-graph lane layout
 src/shared/diff.ts     diff parser + hunk/line patch builder

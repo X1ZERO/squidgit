@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Branch, Commit, ResetMode, Worktree } from '@shared/types'
 import { api, copy, splitRemoteRef, type RepoData } from './repo'
-import { errorText, useUi } from './ui'
+import { errorText, useUi, type MenuItem } from './ui'
 
 export type Actions = ReturnType<typeof useActions>
 
@@ -468,6 +468,64 @@ export function useActions(
         })
         if (!v) return
         await run('Saving', () => api.setRepoAccount(repo, host, String(v.acc) || null), 'Account set for this repo')
+      },
+
+      async undo() {
+        const u = data?.undo
+        if (!u?.undo) return ui.toast('Nothing to undo')
+        if (
+          u.undoPushed &&
+          !(await ui.confirm(
+            `Undo "${u.undo}"?`,
+            'Those commits are already pushed. After undoing, the remote still has them, so you would need a force push to remove them there too.',
+            'Undo anyway',
+            true
+          ))
+        )
+          return
+        await run('Undoing', () => api.undo(repo))
+      },
+      async redo() {
+        if (!data?.undo.redo) return ui.toast('Nothing to redo')
+        await run('Redoing', () => api.redo(repo))
+      },
+
+      /** Drag-and-drop of a branch onto another branch or a commit (GitKraken style). */
+      dropRef(
+        src: { name: string; remote: boolean },
+        target: { kind: 'branch'; name: string } | { kind: 'commit'; hash: string },
+        at: { clientX: number; clientY: number }
+      ) {
+        const items: MenuItem[] = []
+        const localSrc = !src.remote
+        if (target.kind === 'branch') {
+          const t = target.name
+          if (t === src.name) return
+          items.push(
+            { label: `Merge ${src.name} into ${t}`, onClick: () => run(`Merging ${src.name} into ${t}`, () => api.mergeInto(repo, src.name, t, false)) },
+            {
+              label: `Merge ${src.name} into ${t} (merge commit)`,
+              onClick: () => run(`Merging ${src.name} into ${t}`, () => api.mergeInto(repo, src.name, t, true))
+            }
+          )
+          if (localSrc)
+            items.push({ label: `Rebase ${src.name} onto ${t}`, onClick: () => run(`Rebasing ${src.name}`, () => api.rebaseBranch(repo, src.name, t)) })
+          items.push({ label: `Rebase ${t} onto ${src.name}`, onClick: () => run(`Rebasing ${t}`, () => api.rebaseBranch(repo, t, src.name)) })
+        } else {
+          const short = target.hash.slice(0, 7)
+          if (!localSrc) return ui.toast('Drop a local branch onto a commit to move or rebase it.')
+          items.push({ label: `Rebase ${src.name} onto ${short}`, onClick: () => run(`Rebasing ${src.name}`, () => api.rebaseBranch(repo, src.name, target.hash)) })
+          if (src.name === current) {
+            items.push({ label: `Reset ${src.name} to ${short}…`, danger: true, onClick: () => a.reset({ hash: target.hash } as Commit) })
+          } else {
+            items.push({
+              label: `Move ${src.name} to ${short}`,
+              onClick: () => run('Moving branch', () => api.moveBranch(repo, src.name, target.hash), `${src.name} now points at ${short}`)
+            })
+          }
+        }
+        items.push({ separator: true }, { label: 'Cancel', onClick: () => {} })
+        ui.menu({ clientX: at.clientX, clientY: at.clientY, preventDefault: () => {} }, items)
       },
 
       copy(text: string) {

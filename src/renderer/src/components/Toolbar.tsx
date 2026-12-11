@@ -9,7 +9,9 @@ import {
   PackageOpen,
   RefreshCw,
   ScanSearch,
-  Archive
+  Archive,
+  Undo2,
+  Redo2
 } from 'lucide-react'
 import type { Actions } from '../lib/actions'
 import type { RepoData } from '../lib/repo'
@@ -54,8 +56,26 @@ function Tool(props: { icon: ReactNode; label: string; onClick: () => void; badg
 export function Toolbar({ data, busy, actions, onPRs, onDetective }: Props) {
   const st = data.status
   const S = 19
+  const mod = window.platform === 'darwin' ? '⌘' : 'Ctrl'
   return (
     <div className="toolbar card">
+      <div className="tool-group">
+        <Tool
+          icon={<Undo2 size={S} />}
+          label="Undo"
+          onClick={() => actions.undo()}
+          disabled={!data.undo.undo}
+          title={data.undo.undo ? `Undo: ${data.undo.undo} (${mod}+Z)` : 'Nothing to undo'}
+        />
+        <Tool
+          icon={<Redo2 size={S} />}
+          label="Redo"
+          onClick={() => actions.redo()}
+          disabled={!data.undo.redo}
+          title={data.undo.redo ? `Redo: ${data.undo.redo} (${mod}+Shift+Z)` : 'Nothing to redo'}
+        />
+      </div>
+      <span className="tool-sep" />
       <div className="tool-group">
         <Tool
           icon={<ArrowDown size={S} />}

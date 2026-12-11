@@ -2611,3 +2611,20 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- drag-and-drop branches ---- */
+.ref[draggable='true'],
+.sb-item[draggable='true'] {
+  cursor: grab;
+}
+body.dragging-ref .ref:not(.tag):not(.remote),
+body.dragging-ref .sidebar .sb-item[draggable='true'] {
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 1px;
+}
+.drop-on,
+.grow.drop-on {
+  background: var(--accent-dim) !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+}

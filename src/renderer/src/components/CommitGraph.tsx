@@ -7,6 +7,7 @@ import { errorText, useUi, type MenuItem } from '../lib/ui'
 import { useTheme } from '../lib/theme'
 import { Check, Cloud, Search, Tag } from 'lucide-react'
 import { AuthorAvatar } from '../lib/authors'
+import { dragRef, dropRef } from '../lib/dnd'
 import type { Selection } from './RepoView'
 
 const ROW_H = 30
@@ -242,6 +243,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
         className={`grow ${selected || multi?.has(c.hash) ? 'selected' : ''} ${dim ? 'dim' : ''} ${c.hash === data.status.head ? 'is-head' : ''}`}
         style={{ top }}
         onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+        {...dropRef((src, e) => actions.dropRef(src, { kind: 'commit', hash: c.hash }, e))}
         onClick={(e) => {
           const base =
             selection.kind === 'commits' ? selection.hashes : selection.kind === 'commit' ? [selection.hash] : []
@@ -272,6 +274,15 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
               key={r.kind + r.label}
               className={`ref ${r.kind} ${r.kind === 'head' ? 'current' : ''}`}
               style={{ borderColor: laneColor(row.col) }}
+              {...(r.kind === 'local' || r.kind === 'head' || r.kind === 'remote'
+                ? r.target === 'HEAD'
+                  ? {}
+                  : {
+                      ...dragRef({ name: r.target, remote: r.kind === 'remote' }),
+                      ...(r.kind !== 'remote' ? dropRef((src, e) => actions.dropRef(src, { kind: 'branch', name: r.target }, e)) : {})
+                    }
+                : {})}
+              title={r.kind === 'tag' ? r.label : `${r.label}: drag onto another branch to merge or rebase`}
               onDoubleClick={(e) => {
                 e.stopPropagation()
                 if (r.kind === 'remote') {

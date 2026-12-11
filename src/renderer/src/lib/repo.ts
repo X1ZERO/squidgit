@@ -13,6 +13,7 @@ export interface RepoData {
   repoAccounts: RepoAccount[]
   accounts: Account[]
   prefs: Prefs
+  undo: { undo: string | null; redo: string | null; undoPushed: boolean }
 }
 
 export const api = window.api
@@ -25,7 +26,7 @@ export function useRepoData(repo: string, limit: number, active = true) {
 
   const load = useCallback(async () => {
     try {
-      const [commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs] = await Promise.all([
+      const [commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo] = await Promise.all([
         api.log(repo, limit),
         api.status(repo),
         api.branches(repo),
@@ -36,9 +37,10 @@ export function useRepoData(repo: string, limit: number, active = true) {
         api.worktrees(repo).catch(() => []),
         api.repoAccounts(repo),
         api.accounts(),
-        api.prefs()
+        api.prefs(),
+        api.undoState(repo).catch(() => ({ undo: null, redo: null, undoPushed: false }))
       ])
-      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs })
+      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

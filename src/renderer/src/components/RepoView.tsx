@@ -123,6 +123,20 @@ export function RepoView({
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
       if (e.key === 'Escape' && center && !document.querySelector('.overlay')) setCenter(null)
+      const typing = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
+      if (mod && !typing && !document.querySelector('.overlay')) {
+        const k = e.key.toLowerCase()
+        if (k === 'z' && !e.shiftKey) {
+          e.preventDefault()
+          actions.undo()
+          return
+        }
+        if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.metaKey)) {
+          e.preventDefault()
+          actions.redo()
+          return
+        }
+      }
       if (mod && e.key.toLowerCase() === 'r') {
         e.preventDefault()
         refresh()
@@ -130,7 +144,7 @@ export function RepoView({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [center, refresh, active])
+  }, [center, refresh, active, actions])
 
   if (!data) {
     return (

@@ -110,7 +110,16 @@ export interface Api {
   reset(repo: string, ref: string, mode: ResetMode): Promise<string>
   /** move a branch that is not checked out to another commit */
   moveBranch(repo: string, branch: string, ref: string): Promise<void>
+  /** drag-and-drop: merge `source` into `target` (switching to target first) */
+  mergeInto(repo: string, source: string, target: string, noFastForward: boolean): Promise<string>
+  /** drag-and-drop: rebase `branch` onto `onto` (switching to branch first) */
+  rebaseBranch(repo: string, branch: string, onto: string): Promise<string>
   continueOperation(repo: string): Promise<string>
+
+  // undo / redo of local operations
+  undo(repo: string): Promise<string>
+  redo(repo: string): Promise<string>
+  undoState(repo: string): Promise<{ undo: string | null; redo: string | null; undoPushed: boolean }>
   abortOperation(repo: string): Promise<void>
 
   // remotes

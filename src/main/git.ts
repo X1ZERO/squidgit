@@ -207,7 +207,7 @@ export function repoNameFromUrl(url: string): string {
   return basename(url.trim().replace(/\/+$/, '').replace(/\.git$/, '')).replace(/^.*:/, '') || 'repo'
 }
 
-async function hasHead(repo: string): Promise<boolean> {
+export async function hasHead(repo: string): Promise<boolean> {
   try {
     await run(repo, ['rev-parse', '--verify', '-q', 'HEAD'])
     return true
@@ -216,13 +216,13 @@ async function hasHead(repo: string): Promise<boolean> {
   }
 }
 
-async function gitDir(repo: string): Promise<string> {
+export async function gitDir(repo: string): Promise<string> {
   const d = (await run(repo, ['rev-parse', '--git-dir'])).trim()
   if (parseWslPath(repo)) return d.startsWith('/') ? fromGit(repo, d) : repoJoin(repo, d)
   return isAbsolute(d) ? d : join(repo, d)
 }
 
-async function currentOperation(repo: string): Promise<RepoOperation> {
+export async function currentOperation(repo: string): Promise<RepoOperation> {
   const d = await gitDir(repo)
   const has = (f: string) => existsSync(fsPath(repoJoin(d, f)))
   if (has('rebase-merge') || has('rebase-apply')) return 'rebase'
@@ -678,6 +678,20 @@ export function merge(repo: string, ref: string, noFastForward: boolean, mode: A
 
 export function rebase(repo: string, onto: string, mode: AutoStashMode = 'off') {
   return mayConflict(repo, ['rebase', ...autostashFlag(mode), onto])
+}
+
+/** Drag-and-drop "merge source into target": switches to target first when needed. */
+export async function mergeInto(repo: string, source: string, target: string, noFastForward: boolean, mode: AutoStashMode = 'off') {
+  const cur = (await run(repo, ['symbolic-ref', '-q', '--short', 'HEAD'], { okCodes: [0, 1] })).trim()
+  if (cur !== target) await checkout(repo, target, mode)
+  return merge(repo, source, noFastForward, mode)
+}
+
+/** Drag-and-drop "rebase branch onto target": switches to branch first when needed. */
+export async function rebaseBranch(repo: string, branch: string, onto: string, mode: AutoStashMode = 'off') {
+  const cur = (await run(repo, ['symbolic-ref', '-q', '--short', 'HEAD'], { okCodes: [0, 1] })).trim()
+  if (cur !== branch) await checkout(repo, branch, mode)
+  return rebase(repo, onto, mode)
 }
 
 async function parentCount(repo: string, hash: string): Promise<number> {

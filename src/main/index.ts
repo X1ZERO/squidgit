@@ -7,6 +7,7 @@ import * as settings from './settings'
 import * as providers from './providers'
 import { envForClone, envForRepo } from './auth'
 import { avatars } from './avatars'
+import * as history from './history.ts'
 import { parseRemoteUrl } from '../shared/remoteUrl'
 import type { Api } from '../shared/api'
 import type { RepoInfo, RepoSummary } from '../shared/types'
@@ -103,6 +104,10 @@ async function repoSummary(path: string): Promise<RepoSummary> {
 }
 
 const autoStash = () => settings.prefs().autoStash
+const short = (msg: string) => {
+  const first = msg.split('\n')[0].trim()
+  return first.length > 48 ? first.slice(0, 47) + '…' : first
+}
 
 /** Apply an account's commit identity to a repo (only if the account has one). */
 async function applyIdentity(repo: string, accountId: string | null) {
@@ -208,30 +213,52 @@ const handlers: Api = {
 
   stage: git.stage,
   unstage: git.unstage,
-  discard: git.discard,
+  discard: (repo, paths, untracked) =>
+    history.record(repo, paths.length + untracked.length === 1 ? `Discard ${[...paths, ...untracked][0]}` : `Discard ${paths.length + untracked.length} files`, 'discard', () => git.discard(repo, paths, untracked), {
+      discard: { paths, untracked }
+    }),
   resolveConflict: git.resolveConflict,
   applyPatch: git.applyPatch,
-  commit: git.commit,
+  commit: (repo, message, amend) =>
+    history.record(repo, amend ? 'Amend last commit' : `Commit "${short(message)}"`, 'commit', () => git.commit(repo, message, amend)),
   lastCommitMessage: git.lastCommitMessage,
 
-  checkout: (repo, ref) => git.checkout(repo, ref, autoStash()),
-  checkoutRemoteBranch: (repo, rb, local) => git.checkoutRemoteBranch(repo, rb, local, autoStash()),
-  createBranch: git.createBranch,
-  deleteBranch: git.deleteBranch,
+  checkout: (repo, ref) => history.record(repo, `Check out ${ref.length === 40 ? ref.slice(0, 7) : ref}`, 'switch', () => git.checkout(repo, ref, autoStash())),
+  checkoutRemoteBranch: (repo, rb, local) =>
+    history.record(repo, `Check out ${local}`, 'switch', () => git.checkoutRemoteBranch(repo, rb, local, autoStash())),
+  createBranch: (repo, name, start, co) => history.record(repo, `Create branch ${name}`, 'branch', () => git.createBranch(repo, name, start, co)),
+  deleteBranch: (repo, name, force) => history.record(repo, `Delete branch ${name}`, 'branch', () => git.deleteBranch(repo, name, force)),
   deleteRemoteBranch: git.deleteRemoteBranch,
-  renameBranch: git.renameBranch,
+  renameBranch: (repo, a, b) => history.record(repo, `Rename ${a} → ${b}`, 'branch', () => git.renameBranch(repo, a, b)),
   setUpstream: git.setUpstream,
-  merge: (repo, ref, noff) => git.merge(repo, ref, noff, autoStash()),
-  rebase: (repo, onto) => git.rebase(repo, onto, autoStash()),
-  cherryPick: git.cherryPick,
-  revert: git.revert,
-  reset: git.reset,
-  moveBranch: git.moveBranch,
-  continueOperation: git.continueOperation,
+  merge: (repo, ref, noff) => history.record(repo, `Merge ${ref}`, 'history', () => git.merge(repo, ref, noff, autoStash())),
+  rebase: (repo, onto) => history.record(repo, `Rebase onto ${onto}`, 'history', () => git.rebase(repo, onto, autoStash())),
+  mergeInto: (repo, source, target, noff) =>
+    history.record(repo, `Merge ${source} into ${target}`, 'history', () => git.mergeInto(repo, source, target, noff, autoStash())),
+  rebaseBranch: (repo, branch, onto) =>
+    history.record(repo, `Rebase ${branch} onto ${onto}`, 'history', () => git.rebaseBranch(repo, branch, onto, autoStash())),
+  cherryPick: (repo, hashes) =>
+    history.record(repo, hashes.length === 1 ? `Cherry-pick ${hashes[0].slice(0, 7)}` : `Cherry-pick ${hashes.length} commits`, 'history', () =>
+      git.cherryPick(repo, hashes)
+    ),
+  revert: (repo, hashes) =>
+    history.record(repo, hashes.length === 1 ? `Revert ${hashes[0].slice(0, 7)}` : `Revert ${hashes.length} commits`, 'history', () => git.revert(repo, hashes)),
+  reset: (repo, ref, mode) =>
+    history.record(repo, `Reset (${mode}) to ${ref.length === 40 ? ref.slice(0, 7) : ref}`, 'reset', () => git.reset(repo, ref, mode), {
+      move: mode === 'hard' ? 'keep' : mode,
+      hardReset: mode === 'hard'
+    }),
+  moveBranch: (repo, branch, ref) =>
+    history.record(repo, `Move ${branch} to ${ref.slice(0, 7)}`, 'branch', () => git.moveBranch(repo, branch, ref)),
+  continueOperation: (repo) => history.record(repo, 'Continue merge / rebase', 'history', () => git.continueOperation(repo)),
+  undo: (repo) => history.undo(repo, autoStash()),
+  redo: (repo) => history.redo(repo, autoStash()),
+  undoState: history.state,
   abortOperation: git.abortOperation,
 
   fetch: git.fetch,
-  pull: (repo, remote, branch, rebase) => git.pull(repo, remote, branch, rebase, autoStash()),
+  pull: (repo, remote, branch, rebase) =>
+    history.record(repo, `Pull ${remote}/${branch}`, 'history', () => git.pull(repo, remote, branch, rebase, autoStash())),
   push: git.push,
   addRemote: git.addRemote,
   removeRemote: git.removeRemote,
@@ -296,7 +323,8 @@ const handlers: Api = {
   createPullRequest: providers.createPullRequest,
   mergePullRequest: providers.mergePullRequest,
   defaultBranch: providers.defaultBranch,
-  checkoutPullRequest: providers.checkoutPullRequest
+  checkoutPullRequest: (repo, remote, pr) =>
+    history.record(repo, `Check out PR #${pr.number}`, 'switch', () => providers.checkoutPullRequest(repo, remote, pr))
 }
 
 git.setAuthResolver(envForRepo)
