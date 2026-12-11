@@ -27,7 +27,7 @@ export function Avatar({ name, size = 30 }: { name: string; size?: number }) {
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   void initials
-  const pastel = ['#d4c2ff', '#ffc2dc', '#b8e0ff', '#bdf0d8', '#ffe2a6', '#ffcdb8', '#b5eef2', '#ecc6ff']
+  const pastel = ['#b9a0ff', '#ff9cc8', '#8ecbff', '#8fe3c0', '#ffd27a', '#ffb49a', '#7fdfe6', '#e0a8ff']
   return <SquidAvatar color={pastel[h % pastel.length]} size={size} />
 }
 
@@ -107,7 +107,7 @@ export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onIn
         {d.body && <pre className="cp-body">{d.body}</pre>}
         <div className="cp-meta">
           <div className="cp-author">
-            <Avatar name={c.author} />
+            <Avatar name={c.author} size={42} />
             <span className="cp-who">
               <b>{c.author}</b> <span className="muted">&lt;{c.email}&gt;</span>
               <span className="muted cp-date">{fullDate(c.date)}</span>
