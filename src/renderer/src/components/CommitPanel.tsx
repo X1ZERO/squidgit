@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CommitDetails } from '@shared/types'
 import { api, copy, fullDate } from '../lib/repo'
 import { parseDiff } from '@shared/diff'
-import { SquidAvatar } from './Logo'
 import { highlight } from '../lib/highlight'
+import { AuthorAvatar } from '../lib/authors'
 import { errorText, useUi } from '../lib/ui'
 import type { Investigate, OpenDiff, Selection } from './RepoView'
 
@@ -14,21 +14,6 @@ interface Props {
   onOpenDiff: (d: OpenDiff) => void
   onSelect: (s: Selection) => void
   onInvestigate: Investigate
-}
-
-/** Initials on a pastel circle, colour picked from the author name. */
-export function Avatar({ name, size = 30 }: { name: string; size?: number }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('')
-  let h = 0
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  void initials
-  const pastel = ['#b9a0ff', '#ff9cc8', '#8ecbff', '#8fe3c0', '#ffd27a', '#ffb49a', '#7fdfe6', '#e0a8ff']
-  return <SquidAvatar color={pastel[h % pastel.length]} size={size} />
 }
 
 /** First lines of a file's change, shown under the file list. */
@@ -107,7 +92,7 @@ export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onIn
         {d.body && <pre className="cp-body">{d.body}</pre>}
         <div className="cp-meta">
           <div className="cp-author">
-            <Avatar name={c.author} size={42} />
+            <AuthorAvatar name={c.author} email={c.email} size={42} mascot />
             <span className="cp-who">
               <b>{c.author}</b> <span className="muted">&lt;{c.email}&gt;</span>
               <span className="muted cp-date">{fullDate(c.date)}</span>

@@ -3,6 +3,7 @@ import type { Account, AccountInput, Prefs, ProviderKind } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
 import { applyTheme } from '../lib/theme'
+import { resetAuthorPhotos } from '../lib/authors'
 
 const EMPTY: AccountInput = {
   label: '',
@@ -50,6 +51,7 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
     const next = await api.setPrefs(p)
     setPrefs(next)
     if (p.theme) applyTheme(next.theme)
+    if (p.authorPhotos !== undefined) resetAuthorPhotos()
   }
 
   const tokenUrl =
@@ -238,6 +240,10 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
             <p className="muted small">
               Pull, merge and rebase also use git's <code>--autostash</code> unless this is off.
             </p>
+            <label className="check">
+              <input type="checkbox" checked={prefs.authorPhotos} onChange={(e) => updatePrefs({ authorPhotos: e.target.checked })} />
+              Show author photos (Gravatar / GitHub). Off = coloured initials only, nothing is looked up online.
+            </label>
             <label className="field">
               <span>Default clone folder</span>
               <div className="inline">

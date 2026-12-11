@@ -80,6 +80,8 @@ export interface Api {
   blame(repo: string, path: string, rev: string | null): Promise<BlameLine[]>
   fileAt(repo: string, rev: string, path: string): Promise<string>
   listFiles(repo: string): Promise<string[]>
+  /** author photos as data: URLs (null = none); empty when author photos are off */
+  avatars(emails: string[]): Promise<Record<string, string | null>>
   /** commits whose diff adds/removes `text` (pickaxe -S) or matches a regex (-G) */
   searchChanges(repo: string, text: string, regex: boolean, path: string | null, limit: number): Promise<Commit[]>
 

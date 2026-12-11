@@ -6,6 +6,7 @@ import * as git from './git'
 import * as settings from './settings'
 import * as providers from './providers'
 import { envForClone, envForRepo } from './auth'
+import { avatars } from './avatars'
 import { parseRemoteUrl } from '../shared/remoteUrl'
 import type { Api } from '../shared/api'
 import type { RepoInfo, RepoSummary } from '../shared/types'
@@ -200,6 +201,9 @@ const handlers: Api = {
   blame: git.blame,
   fileAt: git.fileAt,
   listFiles: git.listFiles,
+  async avatars(emails) {
+    return settings.prefs().authorPhotos ? avatars(emails) : {}
+  },
   searchChanges: git.searchChanges,
 
   stage: git.stage,

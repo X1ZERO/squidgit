@@ -150,6 +150,8 @@ export type ThemePref = 'light' | 'dark' | 'system'
 export interface Prefs {
   /** pastel light, pastel dark, or follow the OS */
   theme: ThemePref
+  /** look up author photos (Gravatar / GitHub); off = initials only, no network */
+  authorPhotos: boolean
   /** carry = stash, switch, re-apply; keep = leave changes parked on the old branch; off = plain git */
   autoStash: AutoStashMode
   cloneDir: string

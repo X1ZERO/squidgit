@@ -6,10 +6,12 @@ import { api, fullDate, laneColor, relativeTime, splitRemoteRef, type RepoData }
 import { errorText, useUi, type MenuItem } from '../lib/ui'
 import { useTheme } from '../lib/theme'
 import { Check, Cloud, Search, Tag } from 'lucide-react'
+import { AuthorAvatar } from '../lib/authors'
 import type { Selection } from './RepoView'
 
 const ROW_H = 30
-const LANE_W = 14
+const LANE_W = 22
+const AV = 20 // author avatar on each commit node
 const OVERSCAN = 12
 
 interface Props {
@@ -83,7 +85,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
   const { rows, maxWidth } = useMemo(() => layoutGraph(data.commits), [data.commits])
   const hasWip = data.status.files.length > 0
   const headIndex = data.status.head ? data.commits.findIndex((c) => c.hash === data.status.head) : -1
-  const graphW = Math.max(2, Math.min(maxWidth, 24)) * LANE_W + 8
+  const graphW = Math.max(2, Math.min(maxWidth, 16)) * LANE_W + 8
 
   const filtered = useMemo(() => {
     if (searchMode === 'changes') {
@@ -259,6 +261,11 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
         onContextMenu={(e) => ui.menu(e, commitMenu(c))}
       >
         <GraphCell row={row} width={graphW} merge={c.parents.length > 1} head={c.hash === data.status.head} theme={theme} />
+        {c.parents.length < 2 && row.col < 16 && (
+          <span className="gnode" style={{ left: 10 + LANE_W / 2 + row.col * LANE_W - AV / 2 }}>
+            <AuthorAvatar name={c.author} email={c.email} size={AV} ring={laneColor(row.col)} />
+          </span>
+        )}
         <div className="gmsg">
           {refs.map((r) => (
             <span
@@ -283,8 +290,9 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
           ))}
           <span className="subject">{c.subject}</span>
         </div>
-        <div className="gauthor" title={c.email}>
-          {c.author}
+        <div className="gauthor" title={`${c.author} <${c.email}>`}>
+          <AuthorAvatar name={c.author} email={c.email} size={18} />
+          <span className="gauthor-name">{c.author}</span>
         </div>
         <div className="gdate" title={fullDate(c.date)}>
           {relativeTime(c.date)}
@@ -391,11 +399,11 @@ const GraphCell = memo(function GraphCell(props: { row: GraphRow; width: number;
   return (
     <svg width={props.width} height={ROW_H} className="gsvg">
       <g strokeWidth={2}>{paths}</g>
-      {props.head && <circle cx={xc} cy={mid} r={8} fill="none" stroke={laneColor(row.col)} strokeWidth={1.5} />}
+      {props.head && <circle cx={xc} cy={mid} r={props.merge ? 8 : 14} fill="none" stroke={laneColor(row.col)} strokeWidth={1.5} />}
       <circle
         cx={xc}
         cy={mid}
-        r={props.merge ? 3.5 : 5}
+        r={props.merge ? 4 : 9}
         fill={laneColor(row.col)}
         style={{ stroke: 'var(--bg)' }}
         strokeWidth={1.5}

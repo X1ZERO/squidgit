@@ -81,6 +81,7 @@ export function prefs(): Prefs {
   const p = load().prefs
   return {
     theme: p.theme ?? 'light',
+    authorPhotos: p.authorPhotos ?? true,
     autoStash: p.autoStash ?? 'carry',
     cloneDir: p.cloneDir || join(app.getPath('home'), 'Projects'),
     cloneByOwner: p.cloneByOwner ?? false
