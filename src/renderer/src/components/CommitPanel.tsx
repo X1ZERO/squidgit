@@ -4,6 +4,7 @@ import { api, copy, fullDate } from '../lib/repo'
 import { parseDiff } from '@shared/diff'
 import { highlight } from '../lib/highlight'
 import { AuthorAvatar } from '../lib/authors'
+import { FileTree } from './FileTree'
 import { errorText, useUi } from '../lib/ui'
 import type { Investigate, OpenDiff, Selection } from './RepoView'
 
@@ -14,6 +15,8 @@ interface Props {
   onOpenDiff: (d: OpenDiff) => void
   onSelect: (s: Selection) => void
   onInvestigate: Investigate
+  /** open any file of the commit's project tree */
+  onViewFile: (path: string, changed: boolean) => void
 }
 
 /** First lines of a file's change, shown under the file list. */
@@ -55,11 +58,19 @@ function DiffPreview({ repo, hash, path, oldPath, onOpen }: { repo: string; hash
   )
 }
 
-export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onInvestigate }: Props) {
+export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onInvestigate, onViewFile }: Props) {
   const ui = useUi()
   const [d, setD] = useState<CommitDetails | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [previewPath, setPreviewPath] = useState<string | null>(null)
+  const [view, setView] = useState<'changed' | 'all'>('changed')
+  const [tree, setTree] = useState<string[] | null>(null)
+  useEffect(() => {
+    if (view !== 'all') return
+    setTree(null)
+    api.listTree(repo, hash).then(setTree, () => setTree([]))
+  }, [view, repo, hash])
+  const changedMap = useMemo(() => new Map((d?.files ?? []).map((f) => [f.path, f.status])), [d])
 
   useEffect(() => {
     let live = true
@@ -111,12 +122,39 @@ export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onIn
           )}
         </div>
       </div>
-      <div className="ps-head">
-        <span>
-          {d.files.length} file{d.files.length === 1 ? '' : 's'} changed
-          {c.parents.length > 1 && <span className="muted small"> (vs first parent)</span>}
-        </span>
+      <div className="ps-head cp-tabs">
+        <div className="seg">
+          <button className={view === 'changed' ? 'on' : ''} onClick={() => setView('changed')}>
+            Changed {d.files.length}
+          </button>
+          <button className={view === 'all' ? 'on' : ''} onClick={() => setView('all')}>
+            All files
+          </button>
+        </div>
+        {c.parents.length > 1 && view === 'changed' && <span className="muted small">vs first parent</span>}
       </div>
+      {view === 'all' ? (
+        tree === null ? (
+          <div className="muted panel-pad">Loading files…</div>
+        ) : (
+          <FileTree
+            files={tree}
+            changed={changedMap}
+            activePath={activePath}
+            onOpen={(p) => onViewFile(p, changedMap.has(p))}
+            onContext={(e, p) =>
+              ui.menu(e, [
+                { label: 'Open', onClick: () => onViewFile(p, changedMap.has(p)) },
+                ...(changedMap.has(p) ? [{ label: 'Show changes', onClick: () => onOpenDiff({ req: { path: p, commit: c.hash }, mode: 'commit' }) }] : []),
+                { label: 'File history', onClick: () => onInvestigate(p, 'history', c.hash) },
+                { label: 'Blame at this commit', onClick: () => onInvestigate(p, 'blame', c.hash) },
+                { label: 'Copy path', onClick: () => navigator.clipboard.writeText(p) }
+              ])
+            }
+          />
+        )
+      ) : (
+        <>
       <div className="file-list">
         {d.files.map((f) => (
           <div
@@ -154,6 +192,8 @@ export function CommitPanel({ repo, hash, activePath, onOpenDiff, onSelect, onIn
             if (f) onOpenDiff({ req: { path: f.path, oldPath: f.oldPath, commit: c.hash }, mode: 'commit' })
           }}
         />
+      )}
+        </>
       )}
     </div>
   )

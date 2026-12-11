@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import {
   Archive,
   ChevronDown,
+  FolderTree,
   Cloud,
   FileDiff,
   FolderGit2,
@@ -172,6 +173,15 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
           onClick={() => {
             setNav('changes')
             onSelect({ kind: 'wip' })
+          }}
+        />
+        <NavItem
+          icon={<FolderTree size={17} />}
+          label="Files"
+          on={selection.kind === 'files'}
+          onClick={() => {
+            setNav('changes')
+            onSelect({ kind: 'files' })
           }}
         />
         <NavItem icon={<GitBranch size={17} />} label="Branches" count={data.branches.filter((b) => !b.remote).length} on={nav === 'branches'} onClick={() => setNav('branches')} />

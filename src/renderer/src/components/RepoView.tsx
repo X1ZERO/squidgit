@@ -13,6 +13,8 @@ import { MultiCommitPanel } from './MultiCommitPanel'
 import { DiffView, type DiffMode } from './DiffView'
 import { FileHistory } from './FileHistory'
 import { PullRequests } from './PullRequests'
+import { ProjectPanel } from './ProjectPanel'
+import { FileViewer } from './FileViewer'
 import { SquidMark } from './Logo'
 
 export type Selection =
@@ -20,6 +22,7 @@ export type Selection =
   | { kind: 'commit'; hash: string }
   | { kind: 'commits'; hashes: string[] }
   | { kind: 'prs'; branch?: string }
+  | { kind: 'files' }
 
 export interface OpenDiff {
   req: DiffRequest
@@ -28,7 +31,10 @@ export interface OpenDiff {
 
 export type Investigate = (path: string, view: 'history' | 'blame', rev?: string) => void
 
-type Center = { kind: 'diff'; diff: OpenDiff } | { kind: 'detective'; path: string; view: 'history' | 'blame'; rev?: string }
+type Center =
+  | { kind: 'diff'; diff: OpenDiff }
+  | { kind: 'detective'; path: string; view: 'history' | 'blame'; rev?: string }
+  | { kind: 'file'; path: string; rev: string | null; changed: boolean }
 
 export function RepoView({
   repo,
@@ -53,6 +59,21 @@ export function RepoView({
   const diff = center?.kind === 'diff' ? center.diff : null
   const setDiff = useCallback((d: OpenDiff | null) => setCenter(d ? { kind: 'diff', diff: d } : null), [])
   const investigate: Investigate = useCallback((path, view, rev) => setCenter({ kind: 'detective', path, view, rev }), [])
+
+  /** Open a working-copy file: its diff when it has changes, otherwise the file itself. */
+  const openWorkingFile = useCallback(
+    (path: string, showDiff: boolean) => {
+      const f = data?.status.files.find((x) => x.path === path)
+      if (showDiff && f) {
+        const staged = !f.unstaged
+        setCenter({
+          kind: 'diff',
+          diff: { req: { path, oldPath: f.oldPath, staged, untracked: f.untracked }, mode: f.conflicted ? 'conflict' : staged ? 'staged' : 'unstaged' }
+        })
+      } else setCenter({ kind: 'file', path, rev: null, changed: !!f })
+    },
+    [data?.status.files]
+  )
 
   const select = useCallback((s: Selection) => {
     setSelection(s)
@@ -219,6 +240,24 @@ export function RepoView({
               onInvestigate={investigate}
             />
           )}
+          {center?.kind === 'file' && (
+            <FileViewer
+              key={center.path + (center.rev ?? '')}
+              repo={repo.path}
+              path={center.path}
+              rev={center.rev}
+              onInvestigate={investigate}
+              onClose={() => setCenter(null)}
+              onOpenDiff={
+                center.changed
+                  ? () =>
+                      center.rev
+                        ? setDiff({ req: { path: center.path, commit: center.rev }, mode: 'commit' })
+                        : openWorkingFile(center.path, true)
+                  : undefined
+              }
+            />
+          )}
           {center?.kind === 'detective' && (
             <FileHistory
               key={center.path + center.view + (center.rev ?? '')}
@@ -253,8 +292,18 @@ export function RepoView({
               onInvestigate={investigate}
             />
           )}
+          {selection.kind === 'files' && (
+            <ProjectPanel
+              repo={repo.path}
+              status={data.status}
+              activePath={center?.kind === 'file' ? center.path : center?.kind === 'diff' ? center.diff.req.path : undefined}
+              onOpenFile={openWorkingFile}
+              onInvestigate={investigate}
+            />
+          )}
           {selection.kind === 'commit' && (
             <CommitPanel
+              onViewFile={(path, changed) => setCenter({ kind: 'file', path, rev: selection.hash, changed })}
               repo={repo.path}
               hash={selection.hash}
               activePath={diff?.mode === 'commit' ? diff.req.path : undefined}

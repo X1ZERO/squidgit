@@ -29,6 +29,13 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Pastel look**: pastel light (default) and pastel dark themes, or match your system (Settings → Preferences), with rounded Nunito/Fredoka type and the squid mascot.
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
+
+### Project files (0.8.0)
+- **Sidebar → Files**: the whole working copy as a folder tree, not only changed files. Changed files get a status letter, folders show how many changes they contain, and "Changed" filters to just those.
+- Click a file to read it with line numbers and code colours; changed files open their diff. Every file has History and Blame.
+- **Commit details → All files**: browse the full project as it was at that commit and open any file at that version.
+- Type in "Find in N files…" to jump to any file by name.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org) 20 or newer

@@ -206,6 +206,8 @@ const handlers: Api = {
   blame: git.blame,
   fileAt: git.fileAt,
   listFiles: git.listFiles,
+  listTree: git.listTree,
+  readWorkingFile: git.readWorkingFile,
   async avatars(emails) {
     return settings.prefs().authorPhotos ? avatars(emails) : {}
   },

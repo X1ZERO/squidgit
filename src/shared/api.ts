@@ -80,6 +80,9 @@ export interface Api {
   blame(repo: string, path: string, rev: string | null): Promise<BlameLine[]>
   fileAt(repo: string, rev: string, path: string): Promise<string>
   listFiles(repo: string): Promise<string[]>
+  /** every file in a commit (project view at that commit) */
+  listTree(repo: string, rev: string): Promise<string[]>
+  readWorkingFile(repo: string, path: string): Promise<{ text: string | null; size: number; binary: boolean }>
   /** author photos as data: URLs (null = none); empty when author photos are off */
   avatars(emails: string[]): Promise<Record<string, string | null>>
   /** commits whose diff adds/removes `text` (pickaxe -S) or matches a regex (-G) */

@@ -956,6 +956,22 @@ export async function blame(repo: string, path: string, rev: string | null): Pro
   return lines
 }
 
+/** Every file in a commit's tree. */
+export async function listTree(repo: string, rev: string): Promise<string[]> {
+  const out = await run(repo, ['ls-tree', '-r', '--name-only', '-z', rev])
+  return out.split('\0').filter(Boolean)
+}
+
+/** A file from the working copy, as text. Binary or very large files are reported instead of returned. */
+export async function readWorkingFile(repo: string, path: string): Promise<{ text: string | null; size: number; binary: boolean }> {
+  const norm = posix.normalize(path.replace(/\\/g, '/'))
+  if (norm.startsWith('../') || posix.isAbsolute(norm)) throw new Error('Path is outside the repository')
+  const buf = await readFile(fsPath(repoJoin(repo, norm)))
+  const binary = buf.subarray(0, 8000).includes(0)
+  if (binary || buf.length > 3_000_000) return { text: null, size: buf.length, binary }
+  return { text: buf.toString('utf8'), size: buf.length, binary: false }
+}
+
 /** Tracked files (for the global search). */
 export async function listFiles(repo: string): Promise<string[]> {
   const out = await run(repo, ['ls-files', '-z'])

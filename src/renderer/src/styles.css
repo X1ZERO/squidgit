@@ -2628,3 +2628,124 @@ body.dragging-ref .sidebar .sb-item[draggable='true'] {
   outline: 2px solid var(--accent) !important;
   outline-offset: -2px;
 }
+
+/* ---- project mode: file tree + file viewer ---- */
+.project-panel,
+.ftree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.project-panel {
+  height: 100%;
+}
+.ft-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.small-filter {
+  height: 30px;
+}
+.ft-list {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: 70px;
+}
+.ft-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding-right: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 8px;
+  margin: 0 6px;
+}
+.ft-row:hover {
+  background: var(--hover);
+}
+.ft-row.active {
+  background: var(--accent-dim);
+}
+.ft-twist {
+  width: 13px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  flex: none;
+}
+.ft-ic {
+  color: var(--muted);
+  flex: none;
+}
+.ft-ic.dir {
+  color: var(--accent-text);
+}
+.ft-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ft-row.changed > .ft-name {
+  font-weight: 700;
+  color: var(--text);
+}
+.file-row.changed .ft-ic {
+  color: var(--accent-text);
+}
+.ft-dot {
+  font-size: 10px;
+  font-weight: 800;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+.cp-tabs {
+  padding: 6px 10px;
+}
+.cp-tabs .seg button {
+  font-size: 12px;
+}
+.fileview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.fileview .diff-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.code-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 12.5px/1.55 var(--mono);
+}
+.code-table td {
+  padding: 0 10px;
+  vertical-align: top;
+}
+.code-table .ln {
+  width: 1%;
+  text-align: right;
+  color: var(--muted);
+  opacity: 0.6;
+  user-select: none;
+  border-right: 1px solid var(--line);
+}
+.code-table .code {
+  white-space: pre;
+}
+.code-table tr:hover {
+  background: var(--hover);
+}

@@ -340,3 +340,26 @@ test('WSL2 repos run through wsl.exe with translated paths', { skip: process.pla
     delete process.env.FAKE_WSL_LOG
   }
 })
+
+test('listTree and readWorkingFile show every project file', async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { execFileSync } = await import('node:child_process')
+  const git = await import('../src/main/git.ts')
+  const dir = mkdtempSync(join(tmpdir(), 'sq-tree-'))
+  const run = (...a: string[]) => execFileSync('git', a, { cwd: dir })
+  run('init', '-q', '-b', 'main')
+  mkdirSync(join(dir, 'src/deep'), { recursive: true })
+  writeFileSync(join(dir, 'src/deep/a.ts'), 'export const a = 1\n')
+  writeFileSync(join(dir, 'logo.bin'), Buffer.from([0, 1, 2, 3]))
+  run('add', '-A')
+  run('-c', 'user.name=T', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'one')
+  const tree = await git.listTree(dir, 'HEAD')
+  assert.deepEqual(tree.sort(), ['logo.bin', 'src/deep/a.ts'])
+  const txt = await git.readWorkingFile(dir, 'src/deep/a.ts')
+  assert.equal(txt.text, 'export const a = 1\n')
+  const bin = await git.readWorkingFile(dir, 'logo.bin')
+  assert.equal(bin.binary, true)
+  assert.equal(bin.text, null)
+})
