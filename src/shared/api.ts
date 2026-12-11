@@ -93,6 +93,12 @@ export interface Api {
   unstage(repo: string, paths: string[]): Promise<void>
   discard(repo: string, paths: string[], untracked: string[]): Promise<void>
   resolveConflict(repo: string, path: string, side: 'ours' | 'theirs'): Promise<void>
+  conflictFile(repo: string, path: string): Promise<import('./types').ConflictFile>
+  saveResolution(repo: string, path: string, text: string, stage: boolean): Promise<void>
+  restartConflict(repo: string, path: string): Promise<void>
+  resolveDelete(repo: string, path: string): Promise<void>
+  /** open a repo file in the editor from Settings (or the system default app); line is 1-based */
+  openInEditor(repo: string, path: string, line?: number): Promise<void>
   applyPatch(repo: string, patch: string, opts: { cached: boolean; reverse: boolean }): Promise<void>
   commit(repo: string, message: string, amend: boolean): Promise<void>
   lastCommitMessage(repo: string): Promise<string>

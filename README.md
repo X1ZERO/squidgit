@@ -30,6 +30,15 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
 
+### Merge editor (0.9.0)
+- Click a file under **Conflicts** to open the merge editor: each conflict shows **A** (current) and **B** (incoming) next to each other.
+- Per conflict: use A, B, A + B, B + A, the common base, or none, or tick single lines from either side.
+- The **Result** box is editable: type your own fix right in the app (Tab inserts a tab).
+- Prev/next conflict, "x of y left", All A / All B, Start over (puts the original conflict back), Save, and **Save & mark resolved**, which stages the file and jumps to the next conflicted file.
+- Labels follow the operation (merge, rebase, cherry-pick, revert), so during a rebase B is "your commit".
+- Changed/deleted and binary conflicts get Keep A / Keep B / Delete instead.
+- **Open in editor**: set your editor in Settings (e.g. `code`, `cursor`); VS Code and Cursor open at the conflict line. Edits made there are picked up when you come back to Squidgit.
+
 ### 0.8.1
 - Commit graph uses date order, so busy repos with many merges (e.g. a long-lived `uat` branch) stay compact instead of spreading across dozens of lanes.
 - The graph stays inside its own column; lanes past the edge show as a coloured dot at the edge.

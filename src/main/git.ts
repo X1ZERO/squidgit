@@ -5,7 +5,7 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, posix, resolve } from 'node:path'
 import { parseWslPath, toUnc } from '../shared/wsl.ts'
 import type {
@@ -970,6 +970,55 @@ export async function readWorkingFile(repo: string, path: string): Promise<{ tex
   const binary = buf.subarray(0, 8000).includes(0)
   if (binary || buf.length > 3_000_000) return { text: null, size: buf.length, binary }
   return { text: buf.toString('utf8'), size: buf.length, binary: false }
+}
+
+function safeRel(path: string): string {
+  const norm = posix.normalize(path.replace(/\\/g, '/'))
+  if (norm.startsWith('../') || norm === '..' || posix.isAbsolute(norm)) throw new Error('Path is outside the repository')
+  return norm
+}
+
+/** Everything the merge editor needs for one conflicted file. */
+export async function conflictFile(repo: string, path: string): Promise<import('../shared/types.ts').ConflictFile> {
+  const rel = safeRel(path)
+  const [work, operation, stages] = await Promise.all([
+    readWorkingFile(repo, rel).catch(() => ({ text: null, size: 0, binary: false })),
+    currentOperation(repo),
+    run(repo, ['ls-files', '-u', '-z', '--', rel]).catch(() => '')
+  ])
+  const have = new Set(
+    stages
+      .split('\0')
+      .filter(Boolean)
+      .map((l) => l.split(/\s+/)[2])
+  )
+  return {
+    path: rel,
+    text: work.text,
+    binary: work.binary,
+    missing: work.text === null && !work.binary,
+    operation,
+    hasBase: have.has('1'),
+    hasOurs: have.has('2'),
+    hasTheirs: have.has('3')
+  }
+}
+
+/** Write the resolved text and stage it. */
+export async function saveResolution(repo: string, path: string, text: string, stage: boolean): Promise<void> {
+  const rel = safeRel(path)
+  await writeFile(fsPath(repoJoin(repo, rel)), text, 'utf8')
+  if (stage) await run(repo, ['add', '--', rel])
+}
+
+/** Put the conflict markers back (with the common base), throwing away edits to this file. */
+export async function restartConflict(repo: string, path: string): Promise<void> {
+  await run(repo, ['checkout', '--conflict=diff3', '--', safeRel(path)])
+}
+
+/** Resolve by deleting the file (for modify/delete conflicts). */
+export async function resolveDelete(repo: string, path: string): Promise<void> {
+  await run(repo, ['rm', '-q', '--', safeRel(path)])
 }
 
 /** Tracked files (for the global search). */

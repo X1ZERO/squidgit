@@ -2861,3 +2861,283 @@ body.col-resizing * {
 pre, code, .code, .diff-code, .code-table, .dl-code, .preview, .pv-line, .pv-text, .dv-code, .diff-view {
   tab-size: 4;
 }
+
+/* ---- merge editor ---- */
+:root {
+  --ui: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', sans-serif;
+}
+.merge-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.me-head {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.me-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.me-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 340px;
+  line-height: 1.2;
+}
+.me-path {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.me-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 184, 77, 0.18);
+  color: #d98a00;
+}
+:root[data-theme='dark'] .me-left { color: #ffc46b; }
+.me-left.done {
+  background: rgba(70, 200, 140, 0.18);
+  color: #1f9d63;
+}
+:root[data-theme='dark'] .me-left.done { color: #7fe0ae; }
+.me-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--line);
+}
+.me-legend .me-tag.b { margin-left: 10px; }
+.me-basetoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 14px;
+  cursor: pointer;
+}
+.me-hint { margin-left: auto; }
+.me-tag {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+}
+.me-tag.a { background: #8b7cf6; }
+.me-tag.b { background: #2bb3a3; }
+.me-body {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 14px 80px;
+  font: 12.5px/1.6 var(--mono);
+  tab-size: 4;
+}
+.me-line {
+  display: flex;
+  min-height: 20px;
+  white-space: pre;
+}
+.me-no {
+  width: 44px;
+  flex: none;
+  text-align: right;
+  padding-right: 12px;
+  color: var(--muted);
+  opacity: 0.55;
+  user-select: none;
+}
+.me-code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.me-common { opacity: 0.85; }
+.me-fold {
+  display: block;
+  margin: 2px 0 2px 44px;
+  padding: 1px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.me-card {
+  margin: 8px 0;
+  border: 1.5px solid rgba(255, 184, 77, 0.55);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+  font-family: var(--ui);
+}
+.me-card.resolved { border-color: rgba(70, 200, 140, 0.55); }
+.me-card.current { box-shadow: 0 0 0 3px var(--accent-dim); }
+.me-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--hover);
+  font-family: var(--ui);
+}
+.me-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 12.5px;
+}
+.me-card.resolved .me-card-title { color: #1f9d63; }
+:root[data-theme='dark'] .me-card.resolved .me-card-title { color: #7fe0ae; }
+.me-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffb84d;
+}
+.me-picks button {
+  font-size: 11.5px;
+  padding: 3px 9px;
+}
+.me-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.me-side {
+  min-width: 0;
+  padding: 4px 0 6px;
+  font-family: var(--mono);
+}
+.me-side.a { background: rgba(139, 124, 246, 0.07); border-right: 1px solid var(--line); }
+.me-side.b { background: rgba(43, 179, 163, 0.07); }
+.me-side-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 5px;
+  font-weight: 700;
+  font-size: 12px;
+  font-family: var(--ui);
+  cursor: pointer;
+}
+.me-side-head .muted { font-weight: 500; }
+.me-line.pick {
+  cursor: pointer;
+  padding-right: 8px;
+}
+.me-line.pick:hover { background: var(--hover); }
+.me-side.a .me-line.pick.on { background: rgba(139, 124, 246, 0.22); }
+.me-side.b .me-line.pick.on { background: rgba(43, 179, 163, 0.22); }
+.me-line.locked { cursor: default; opacity: 0.6; }
+.me-check {
+  width: 16px;
+  height: 16px;
+  margin: 2px 8px 0 10px;
+  flex: none;
+  border-radius: 5px;
+  border: 1.5px solid var(--muted);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.me-side.a .me-line.on .me-check { background: #8b7cf6; border-color: #8b7cf6; }
+.me-side.b .me-line.on .me-check { background: #2bb3a3; border-color: #2bb3a3; }
+.me-base .me-check { visibility: hidden; }
+.me-base {
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--hover);
+  font-family: var(--mono);
+}
+.me-empty { padding: 2px 12px; font-style: italic; }
+.me-result {
+  border-top: 1px solid var(--line);
+  padding: 4px 0 8px;
+}
+.me-result .me-side-head { cursor: default; }
+.me-edited {
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+.me-next { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.me-text {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 0 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: 12.5px/1.6 var(--mono);
+  tab-size: 4;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+}
+.me-text:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+.me-whole {
+  padding: 24px;
+  overflow: auto;
+}
+.me-whole h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.me-whole-btns {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0;
+}
+.me-plain {
+  font: 12.5px/1.6 var(--mono);
+  tab-size: 4;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--hover);
+  overflow: auto;
+}
+/* long code lines wrap inside the A/B panes instead of being cut off */
+.me-side .me-line,
+.me-base .me-line {
+  white-space: pre-wrap;
+}
+.me-side .me-code,
+.me-base .me-code {
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.me-head .me-title { max-width: 260px; }

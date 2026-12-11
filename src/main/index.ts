@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, Menu, nativeImage } from 'electron'
 import { basename, join, posix } from 'node:path'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import * as git from './git'
 import * as settings from './settings'
@@ -220,6 +220,38 @@ const handlers: Api = {
       discard: { paths, untracked }
     }),
   resolveConflict: git.resolveConflict,
+  conflictFile: git.conflictFile,
+  saveResolution: git.saveResolution,
+  restartConflict: git.restartConflict,
+  resolveDelete: (repo, path) => history.record(repo, `Delete ${path}`, 'discard', () => git.resolveDelete(repo, path)),
+  async openInEditor(repo, path, line) {
+    const rel = posix.normalize(path.replace(/\\/g, '/'))
+    if (rel.startsWith('../') || posix.isAbsolute(rel)) throw new Error('Path is outside the repository')
+    const file = git.repoJoin(repo, rel)
+    const cmd = settings.prefs().editor.trim()
+    if (!cmd) {
+      const err = await shell.openPath(file)
+      if (err) throw new Error(err)
+      return
+    }
+    // "code", "cursor", "windsurf", "subl" understand file:line with -g / plain; others just get the file
+    const [bin, ...extra] = cmd.match(/"[^"]*"|\S+/g)!.map((x) => x.replace(/^"|"$/g, ''))
+    const vsLike = /(^|[\\/])(code|code-insiders|cursor|windsurf|codium)(\.cmd|\.exe)?$/i.test(bin)
+    const target = line && vsLike ? ['-g', `${file}:${line}`] : line && /subl/i.test(bin) ? [`${file}:${line}`] : [file]
+    await new Promise<void>((resolveP, reject) => {
+      // Windows editors are often .cmd shims, which need a shell; quote everything for it.
+      const win = process.platform === 'win32'
+      const args = [...extra, ...target]
+      const child = win
+        ? spawn([bin, ...args].map((a) => `"${a.replace(/"/g, '')}"`).join(' '), { shell: true, detached: true, stdio: 'ignore', windowsHide: true })
+        : spawn(bin, args, { detached: true, stdio: 'ignore' })
+      child.once('error', (e) => reject(new Error(`Couldn't start "${bin}": ${e.message}. Check the editor command in Settings.`)))
+      child.once('spawn', () => {
+        child.unref()
+        resolveP()
+      })
+    })
+  },
   applyPatch: git.applyPatch,
   commit: (repo, message, amend) =>
     history.record(repo, amend ? 'Amend last commit' : `Commit "${short(message)}"`, 'commit', () => git.commit(repo, message, amend)),

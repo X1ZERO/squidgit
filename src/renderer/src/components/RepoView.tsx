@@ -15,6 +15,7 @@ import { FileHistory } from './FileHistory'
 import { PullRequests } from './PullRequests'
 import { ProjectPanel } from './ProjectPanel'
 import { FileViewer } from './FileViewer'
+import { MergeEditor } from './MergeEditor'
 import { SquidMark } from './Logo'
 
 export type Selection =
@@ -231,7 +232,22 @@ export function RepoView({
       )}
       <div className="main">
         <div className="center card">
-          {center?.kind === 'diff' && (
+          {center?.kind === 'diff' && center.diff.mode === 'conflict' && (
+            <MergeEditor
+              key={center.diff.req.path}
+              repo={repo.path}
+              path={center.diff.req.path}
+              branch={data.status.branch}
+              onClose={() => setCenter(null)}
+              onChanged={refresh}
+              onResolved={(done) => {
+                const next = data.status.files.find((f) => f.conflicted && f.path !== done)
+                if (next) setDiff({ req: { path: next.path }, mode: 'conflict' })
+                else setCenter(null)
+              }}
+            />
+          )}
+          {center?.kind === 'diff' && center.diff.mode !== 'conflict' && (
             <DiffView
               repo={repo.path}
               open={center.diff}

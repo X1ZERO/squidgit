@@ -157,6 +157,8 @@ export interface Prefs {
   cloneDir: string
   /** clone into <cloneDir>/<host>/<owner>/<repo> */
   cloneByOwner: boolean
+  /** command to open files in, e.g. "code" or "cursor"; empty = system default app */
+  editor: string
   /** Electron zoom level: 0 = 100%, each step is about 20% */
   zoom: number
 }
@@ -220,4 +222,17 @@ export interface BlameLine {
   summary: string
   /** first line of a run of lines from the same commit */
   groupStart: boolean
+}
+
+export interface ConflictFile {
+  path: string
+  /** working-tree text with conflict markers (null when binary or deleted) */
+  text: string | null
+  binary: boolean
+  /** deleted in the working tree (modify/delete conflict) */
+  missing: boolean
+  operation: string | null
+  hasBase: boolean
+  hasOurs: boolean
+  hasTheirs: boolean
 }

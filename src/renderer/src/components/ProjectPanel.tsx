@@ -61,6 +61,7 @@ export function ProjectPanel({ repo, status, activePath, onOpenFile, onInvestiga
               { label: 'File history', onClick: () => onInvestigate(p, 'history') },
               { label: 'Blame', onClick: () => onInvestigate(p, 'blame') },
               { separator: true },
+              { label: 'Open in editor', onClick: () => api.openInEditor(repo, p).catch((e) => ui.toast(String(e?.message ?? e), 'error')) },
               { label: 'Show in folder', onClick: () => api.showInFolder(`${repo}/${p}`) },
               { label: 'Copy path', onClick: () => navigator.clipboard.writeText(p) }
             ])

@@ -1,7 +1,7 @@
 {
   "name": "squidgit",
   "productName": "Squidgit",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "A lightweight, free Git GUI: commit graph, staging, branches, multi-remote and GitHub/GitLab pull requests.",
   "author": "Mez",
   "license": "MIT",

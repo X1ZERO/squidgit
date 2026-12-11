@@ -258,6 +258,17 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
                 </button>
               </div>
             </label>
+            <label>
+              Editor for "Open in editor"
+              <input
+                value={prefs.editor}
+                placeholder="System default app — or e.g. code, cursor, webstorm"
+                onChange={(e) => setPrefs({ ...prefs, editor: e.target.value })}
+                onBlur={() => updatePrefs({ editor: prefs.editor })}
+                spellCheck={false}
+              />
+              <span className="muted small">VS Code / Cursor open right at the conflict line. Use the full path if the command isn't found.</span>
+            </label>
             <label className="check">
               <input type="checkbox" checked={prefs.cloneByOwner} onChange={(e) => updatePrefs({ cloneByOwner: e.target.checked })} />
               Organize clones by host and owner (…/github.com/owner/repo)

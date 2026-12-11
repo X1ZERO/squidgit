@@ -141,6 +141,7 @@ export function StagingPanel({ repo, status, refresh, activePath, onOpenDiff, on
         <div className="panel-section">
           <div className="ps-head conflict">
             <span>Conflicts ({conflicted.length})</span>
+            <span className="muted small">click a file to merge it</span>
           </div>
           {conflicted.map((f) => (
             <div key={'c:' + f.path} className={`file ${activePath === f.path ? 'active' : ''}`} onClick={() => open(f, false)}>
@@ -149,14 +150,23 @@ export function StagingPanel({ repo, status, refresh, activePath, onOpenDiff, on
                 <span className="fname">{f.path}</span>
               </span>
               <span className="fbtns always" onClick={(e) => e.stopPropagation()}>
-                <button className="small" title="Take our version" onClick={() => act(() => api.resolveConflict(repo, f.path, 'ours'))}>
-                  Ours
+                <button className="small primary" title="Open the merge editor" onClick={() => open(f, false)}>
+                  Merge
                 </button>
-                <button className="small" title="Take their version" onClick={() => act(() => api.resolveConflict(repo, f.path, 'theirs'))}>
-                  Theirs
-                </button>
-                <button className="small primary" title="I fixed it by hand" onClick={() => act(() => api.stage(repo, [f.path]))}>
-                  Resolved
+                <button
+                  className="small"
+                  title="More"
+                  onClick={(e) =>
+                    ui.menu(e, [
+                      { label: 'Open merge editor', onClick: () => open(f, false) },
+                      { label: 'Open in editor', onClick: () => api.openInEditor(repo, f.path).catch((err) => ui.toast(errorText(err), 'error')) },
+                      { label: 'Take whole file: current (A)', onClick: () => act(() => api.resolveConflict(repo, f.path, 'ours')) },
+                      { label: 'Take whole file: incoming (B)', onClick: () => act(() => api.resolveConflict(repo, f.path, 'theirs')) },
+                      { label: 'Mark resolved as it is', onClick: () => act(() => api.stage(repo, [f.path])) }
+                    ])
+                  }
+                >
+                  ⋯
                 </button>
               </span>
             </div>

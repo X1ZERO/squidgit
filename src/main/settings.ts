@@ -85,6 +85,7 @@ export function prefs(): Prefs {
     autoStash: p.autoStash ?? 'carry',
     cloneDir: p.cloneDir || join(app.getPath('home'), 'Projects'),
     cloneByOwner: p.cloneByOwner ?? false,
+    editor: typeof p.editor === 'string' ? p.editor : '',
     zoom: typeof p.zoom === 'number' ? Math.max(-3, Math.min(4, p.zoom)) : 0
   }
 }
