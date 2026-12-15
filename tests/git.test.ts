@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir as osTmpdir } from 'node:os'
+import { realpathSync } from 'node:fs'
+// real path: macOS /var -> /private/var, Windows 8.3 names like RUNNER~1
+const tmpdir = () => realpathSync.native(osTmpdir())
 import { join } from 'node:path'
 import * as git from '../src/main/git.ts'
 import { parseDiff, buildPatch } from '../src/shared/diff.ts'
@@ -343,8 +346,7 @@ test('WSL2 repos run through wsl.exe with translated paths', { skip: process.pla
 
 test('listTree and readWorkingFile show every project file', async () => {
   const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
+    const { join } = await import('node:path')
   const { execFileSync } = await import('node:child_process')
   const git = await import('../src/main/git.ts')
   const dir = mkdtempSync(join(tmpdir(), 'sq-tree-'))

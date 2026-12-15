@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir as osTmpdir } from 'node:os'
+import { realpathSync } from 'node:fs'
+// real path: macOS /var -> /private/var, Windows 8.3 names like RUNNER~1
+const tmpdir = () => realpathSync.native(osTmpdir())
 import { join } from 'node:path'
 import * as git from '../src/main/git.ts'
 import * as history from '../src/main/history.ts'
