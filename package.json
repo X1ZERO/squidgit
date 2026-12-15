@@ -89,7 +89,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "OWNER",
+        "owner": "X1ZERO",
         "repo": "squidgit",
         "releaseType": "draft"
       }
@@ -117,10 +117,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/OWNER/squidgit.git"
+    "url": "https://github.com/X1ZERO/squidgit.git"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
-  "homepage": "https://github.com/OWNER/squidgit"
+  "homepage": "https://github.com/X1ZERO/squidgit"
 }

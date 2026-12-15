@@ -49,7 +49,7 @@ npm run dev        # starts the app with hot reload
 
 ## Install
 
-Download the latest version from **[Releases](https://github.com/OWNER/squidgit/releases/latest)**.
+Download the latest version from **[Releases](https://github.com/X1ZERO/squidgit/releases/latest)**.
 
 - **Windows:** run `Squidgit-x.y.z-win-x64.exe`. It installs for your user only (no admin rights needed) and adds a Start menu entry. If SmartScreen warns you (the app isn't code-signed yet), click **More info**, then **Run anyway**.
 - **macOS:** open `Squidgit-x.y.z-mac-arm64.dmg` (Apple Silicon) or `-mac-x64.dmg` (Intel) and drag Squidgit to Applications. Until the app is signed by Apple, macOS may say it "is damaged" or "can't be opened". Run this once in Terminal:
