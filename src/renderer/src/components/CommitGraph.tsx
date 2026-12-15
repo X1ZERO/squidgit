@@ -103,6 +103,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [height, setHeight] = useState(800)
+  const [flash, setFlash] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [searchMode, setSearchMode] = useState<'list' | 'changes'>('list')
   const [pickPath, setPickPath] = useState('')
@@ -186,7 +187,11 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
       const el = scroller.current
       if (i < 0 || !el) return
       const y = (i + (data.status.files.length > 0 ? 1 : 0)) * ROW_H
-      el.scrollTo({ top: Math.max(0, y - el.clientHeight / 3), behavior: 'smooth' })
+      // far jumps scroll instantly (smooth scrolling thousands of rows feels broken)
+      const far = Math.abs(el.scrollTop - y) > el.clientHeight * 4
+      el.scrollTo({ top: Math.max(0, y - el.clientHeight / 3), behavior: far ? 'auto' : 'smooth' })
+      setFlash(hash)
+      setTimeout(() => setFlash((f) => (f === hash ? null : f)), 1600)
     }
     window.addEventListener('squidgit:reveal', on)
     return () => window.removeEventListener('squidgit:reveal', on)
@@ -310,7 +315,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
     rowsOut.push(
       <div
         key={c.hash}
-        className={`grow ${selected || multi?.has(c.hash) ? 'selected' : ''} ${dim ? 'dim' : ''} ${c.hash === data.status.head ? 'is-head' : ''}`}
+        className={`grow ${selected || multi?.has(c.hash) ? 'selected' : ''} ${dim ? 'dim' : ''} ${c.hash === data.status.head ? 'is-head' : ''} ${flash === c.hash ? 'flash' : ''}`}
         style={{ top }}
         onMouseDown={(e) => e.shiftKey && e.preventDefault()}
         {...dropRef((src, e) => actions.dropRef(src, { kind: 'commit', hash: c.hash }, e))}

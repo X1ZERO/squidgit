@@ -54,6 +54,9 @@ function PanelHead(p: { title: string; action?: ReactNode }) {
 }
 
 export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, onHome, onRefresh }: Props) {
+  /** single click on a branch or tag: jump to its commit in the graph */
+  const goto = (hash: string) =>
+    window.dispatchEvent(new CustomEvent('squidgit:goto', { detail: { repo: repo.path, kind: 'commit', value: hash } }))
   const ui = useUi()
   const [nav, setNav] = useState<Nav>('branches')
   const [filter, setFilter] = useState('')
@@ -219,6 +222,7 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
               key={b.name}
               className={`sb-item ${b.current ? 'current' : ''}`}
               title={b.upstream ? `${b.name} → ${b.upstream}` : b.name}
+              onClick={() => goto(b.hash)}
               onDoubleClick={() => !b.current && actions.checkout(b.name)}
               onContextMenu={(e) => ui.menu(e, localMenu(b))}
               {...dragRef({ name: b.name, remote: false })}
@@ -241,6 +245,7 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
                       key={b.name}
                       className="sb-item"
                       title={b.name}
+                      onClick={() => goto(b.hash)}
                       onDoubleClick={() => actions.checkoutRemote(b)}
                       onContextMenu={(e) => ui.menu(e, remoteBranchMenu(b))}
                       {...dragRef({ name: b.name, remote: true })}
@@ -312,6 +317,7 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
                       key={b.name}
                       className="sb-item nested"
                       title={b.name}
+                      onClick={() => goto(b.hash)}
                       onDoubleClick={() => actions.checkoutRemote(b)}
                       onContextMenu={(e) => ui.menu(e, remoteBranchMenu(b))}
                     >
@@ -374,7 +380,7 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
             <div
               key={t.name}
               className="sb-item"
-              onClick={() => onSelect({ kind: 'commit', hash: t.hash })}
+              onClick={() => goto(t.hash)}
               onContextMenu={(e) =>
                 ui.menu(e, [
                   { label: 'Check out (detached)', onClick: () => actions.checkout(t.name) },

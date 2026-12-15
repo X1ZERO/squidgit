@@ -14,6 +14,8 @@ export interface RepoData {
   accounts: Account[]
   prefs: Prefs
   undo: { undo: string | null; redo: string | null; undoPushed: boolean }
+  /** the commit limit this data was loaded with */
+  limit: number
 }
 
 export const api = window.api
@@ -40,12 +42,16 @@ export function useRepoData(repo: string, limit: number, active = true) {
         api.prefs(),
         api.undoState(repo).catch(() => ({ undo: null, redo: null, undoPushed: false }))
       ])
-      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo })
+      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo, limit })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }, [repo, limit])
+
+  // the running refresh loop must always use the latest load (e.g. after the commit limit grows)
+  const loadRef = useRef(load)
+  loadRef.current = load
 
   /** Coalesces concurrent refreshes into at most one extra run. */
   const refresh = useCallback(async () => {
@@ -56,7 +62,7 @@ export function useRepoData(repo: string, limit: number, active = true) {
     const p = (async () => {
       do {
         again.current = false
-        await load()
+        await loadRef.current()
       } while (again.current)
     })()
     inflight.current = p
@@ -65,7 +71,7 @@ export function useRepoData(repo: string, limit: number, active = true) {
     } finally {
       inflight.current = null
     }
-  }, [load])
+  }, [])
 
   // Background tabs don't poll; they refresh as soon as they become active again.
   useEffect(() => {
@@ -79,6 +85,17 @@ export function useRepoData(repo: string, limit: number, active = true) {
       clearInterval(timer)
     }
   }, [refresh, active])
+
+  // reload when the repo or the commit limit changes
+  const firstLoad = useRef(true)
+  useEffect(() => {
+    if (firstLoad.current) {
+      firstLoad.current = false
+      return
+    }
+    if (active) refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load])
 
   return { data, error, refresh }
 }

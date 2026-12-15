@@ -8,6 +8,11 @@ for (const m of methods) {
 
 contextBridge.exposeInMainWorld('api', api)
 contextBridge.exposeInMainWorld('platform', process.platform)
+contextBridge.exposeInMainWorld('onGitProgress', (cb: (key: string, p: unknown) => void) => {
+  const h = (_e: unknown, m: { key: string; progress: unknown }) => cb(m.key, m.progress)
+  ipcRenderer.on('git-progress', h)
+  return () => ipcRenderer.removeListener('git-progress', h)
+})
 contextBridge.exposeInMainWorld('onZoom', (cb: (percent: number) => void) => {
   const h = (_e: unknown, p: number) => cb(p)
   ipcRenderer.on('zoom-changed', h)

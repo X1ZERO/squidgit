@@ -362,6 +362,9 @@ const handlers: Api = {
 }
 
 git.setAuthResolver(envForRepo)
+git.setProgressSink((key, p) => {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('git-progress', { key, progress: p })
+})
 
 for (const [name, fn] of Object.entries(handlers)) {
   ipcMain.handle(name, (_event, ...args: unknown[]) => (fn as (...a: unknown[]) => unknown)(...args))

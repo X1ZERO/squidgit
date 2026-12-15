@@ -236,3 +236,11 @@ export interface ConflictFile {
   hasOurs: boolean
   hasTheirs: boolean
 }
+
+export interface GitProgress {
+  /** e.g. "Receiving objects" */
+  phase: string
+  percent: number | null
+  /** the command being run, e.g. "fetch" */
+  command: string
+}

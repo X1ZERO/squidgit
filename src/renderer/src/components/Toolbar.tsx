@@ -25,10 +25,20 @@ interface Props {
   onDetective: () => void
 }
 
-function Tool(props: { icon: ReactNode; label: string; onClick: () => void; badge?: number; disabled?: boolean; title?: string; menu?: MenuItem[] }) {
+function Tool(props: {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+  badge?: number
+  disabled?: boolean
+  title?: string
+  menu?: MenuItem[]
+  /** this tool's action is running */
+  running?: boolean
+}) {
   const ui = useUi()
   return (
-    <div className="tool">
+    <div className={`tool ${props.running ? 'running' : ''}`}>
       <button className="tool-btn" onClick={props.onClick} disabled={props.disabled} title={props.title ?? props.label}>
         <span className="tool-ic">
           {props.icon}
@@ -40,6 +50,7 @@ function Tool(props: { icon: ReactNode; label: string; onClick: () => void; badg
         <button
           className="tool-caret"
           aria-label={`${props.label} options`}
+          disabled={props.disabled}
           onClick={(e) => {
             e.stopPropagation()
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -56,6 +67,8 @@ function Tool(props: { icon: ReactNode; label: string; onClick: () => void; badg
 export function Toolbar({ data, busy, actions, onPRs, onDetective }: Props) {
   const st = data.status
   const S = 19
+  const b = !!busy
+  const running = (word: string) => !!busy && busy.toLowerCase().startsWith(word)
   const mod = window.platform === 'darwin' ? '⌘' : 'Ctrl'
   return (
     <div className="toolbar card">
@@ -64,22 +77,23 @@ export function Toolbar({ data, busy, actions, onPRs, onDetective }: Props) {
           icon={<Undo2 size={S} />}
           label="Undo"
           onClick={() => actions.undo()}
-          disabled={!data.undo.undo}
+          disabled={b || !data.undo.undo}
           title={data.undo.undo ? `Undo: ${data.undo.undo} (${mod}+Z)` : 'Nothing to undo'}
         />
         <Tool
           icon={<Redo2 size={S} />}
           label="Redo"
           onClick={() => actions.redo()}
-          disabled={!data.undo.redo}
+          disabled={b || !data.undo.redo}
           title={data.undo.redo ? `Redo: ${data.undo.redo} (${mod}+Shift+Z)` : 'Nothing to redo'}
         />
       </div>
       <span className="tool-sep" />
       <div className="tool-group">
-        <Tool
+        <Tool disabled={b}
           icon={<ArrowDown size={S} />}
           label="Pull"
+          running={running('pull')}
           badge={st.behind}
           onClick={() => actions.pull(false)}
           title="Pull from upstream"
@@ -96,9 +110,10 @@ export function Toolbar({ data, busy, actions, onPRs, onDetective }: Props) {
             }
           ]}
         />
-        <Tool
+        <Tool disabled={b}
           icon={<ArrowUp size={S} />}
           label="Push"
+          running={running('push')}
           badge={st.ahead}
           onClick={() => actions.push(false)}
           title="Push current branch"
@@ -109,9 +124,10 @@ export function Toolbar({ data, busy, actions, onPRs, onDetective }: Props) {
             { label: 'Force push (with lease)', danger: true, onClick: () => actions.push(true) }
           ]}
         />
-        <Tool
+        <Tool disabled={b}
           icon={<RefreshCw size={S} />}
           label="Fetch"
+          running={running('fetch')}
           onClick={() => actions.fetchAll()}
           title="Fetch all remotes"
           menu={[
@@ -122,17 +138,16 @@ export function Toolbar({ data, busy, actions, onPRs, onDetective }: Props) {
       </div>
       <span className="tool-sep" />
       <div className="tool-group">
-        <Tool icon={<GitBranch size={S} />} label="Branch" onClick={() => actions.createBranch()} />
-        <Tool icon={<Archive size={S} />} label="Stash" onClick={() => actions.stash()} disabled={st.files.length === 0} />
-        <Tool icon={<PackageOpen size={S} />} label="Pop" onClick={() => actions.stashApply(0, true)} disabled={data.stashes.length === 0} />
+        <Tool disabled={b} icon={<GitBranch size={S} />} label="Branch" onClick={() => actions.createBranch()} />
+        <Tool icon={<Archive size={S} />} label="Stash" onClick={() => actions.stash()} disabled={b || st.files.length === 0} />
+        <Tool icon={<PackageOpen size={S} />} label="Pop" onClick={() => actions.stashApply(0, true)} disabled={b || data.stashes.length === 0} />
       </div>
       <span className="tool-sep" />
       <div className="tool-group">
-        <Tool icon={<FolderGit2 size={S} />} label="Worktree" onClick={() => actions.addWorktree()} />
+        <Tool disabled={b} icon={<FolderGit2 size={S} />} label="Worktree" onClick={() => actions.addWorktree()} />
         <Tool icon={<GitPullRequestArrow size={S} />} label="Pull request" onClick={onPRs} />
         <Tool icon={<ScanSearch size={S} />} label="Detective" onClick={onDetective} title="File history, blame, find text in changes" />
       </div>
-      <div className="tool-status">{busy && <span className="busy">{busy}…</span>}</div>
     </div>
   )
 }

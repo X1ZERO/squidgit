@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DiffRequest } from '@shared/api'
 import type { RepoInfo } from '@shared/types'
 import { useRepoData } from '../lib/repo'
@@ -16,6 +16,7 @@ import { PullRequests } from './PullRequests'
 import { ProjectPanel } from './ProjectPanel'
 import { FileViewer } from './FileViewer'
 import { MergeEditor } from './MergeEditor'
+import { ActivityBar, useGitProgress } from './ActivityBar'
 import { SquidMark } from './Logo'
 
 export type Selection =
@@ -56,6 +57,40 @@ export function RepoView({
   const [selection, setSelection] = useState<Selection>({ kind: 'wip' })
   const [center, setCenter] = useState<Center | null>(null)
   const actions = useActions(repo.path, data, refresh, setBusy, onOpenRepo)
+  const progress = useGitProgress(repo.path)
+
+  // ---- jump to a commit in the graph, loading more history if it isn't loaded yet
+  const [pendingReveal, setPendingReveal] = useState<string | null>(null)
+  const reveal = useCallback((hash: string) => {
+    setCenter(null)
+    setSelection({ kind: 'commit', hash })
+    setPendingReveal(hash)
+  }, [])
+  useEffect(() => {
+    if (!pendingReveal || !data) return
+    if (data.limit !== limit) return // more history is still loading
+    if (data.commits.some((c) => c.hash === pendingReveal)) {
+      const h = pendingReveal
+      setPendingReveal(null)
+      // the graph may be mounting right now (it was hidden behind a diff), so wait a moment
+      setTimeout(() => window.dispatchEvent(new CustomEvent('squidgit:reveal', { detail: h })), 80)
+    } else if (data.commits.length >= limit && limit < 64000) {
+      setBusy('Loading more history')
+      setLimit((l) => l * 2)
+    } else setPendingReveal(null)
+  }, [pendingReveal, data, limit])
+  useEffect(() => {
+    if (busy === 'Loading more history' && !pendingReveal) setBusy(null)
+  }, [busy, pendingReveal])
+
+  // after a checkout (from anywhere: sidebar, graph, PR, terminal) show the new HEAD
+  const lastHead = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!data) return
+    const key = data.status.branch ?? `detached:${data.status.head}`
+    if (lastHead.current !== undefined && lastHead.current !== key && data.status.head) reveal(data.status.head)
+    lastHead.current = key
+  }, [data, reveal])
 
   const diff = center?.kind === 'diff' ? center.diff : null
   const setDiff = useCallback((d: OpenDiff | null) => setCenter(d ? { kind: 'diff', diff: d } : null), [])
@@ -126,9 +161,7 @@ export function RepoView({
       const d = (e as CustomEvent<{ repo: string; kind: string; value: string }>).detail
       if (d.repo !== repo.path) return
       if (d.kind === 'file') return investigate(d.value, 'history')
-      setCenter(null)
-      setSelection({ kind: 'commit', hash: d.value })
-      setTimeout(() => window.dispatchEvent(new CustomEvent('squidgit:reveal', { detail: d.value })), 50)
+      reveal(d.value)
     }
     const onRefresh = () => refresh()
     window.addEventListener('squidgit:goto', onGoto)
@@ -137,7 +170,7 @@ export function RepoView({
       window.removeEventListener('squidgit:goto', onGoto)
       window.removeEventListener('squidgit:refresh', onRefresh)
     }
-  }, [active, repo.path, investigate, refresh])
+  }, [active, repo.path, investigate, refresh, reveal])
 
   // keyboard shortcuts (only for the visible tab)
   useEffect(() => {
@@ -178,8 +211,12 @@ export function RepoView({
           </>
         ) : (
           <>
-            <SquidMark />
-            <span>Loading {repo.name}…</span>
+            <SquidMark className="loading-squid" />
+            <b className="loading-title">Opening {repo.name}</b>
+            <span className="loading-sub">Reading branches and history…</span>
+            <div className="activity-bar indeterminate loading-bar">
+              <span />
+            </div>
           </>
         )}
       </div>
@@ -203,6 +240,7 @@ export function RepoView({
       />
       <div className="workspace">
       <Toolbar data={data} busy={busy} actions={actions} onPRs={() => select({ kind: 'prs' })} onDetective={openDetective} />
+        <ActivityBar label={busy} progress={progress} />
       {otherWorktree && (
         <div className="wt-banner">
           Worktree <b>{otherWorktree.branch ?? otherWorktree.head.slice(0, 7)}</b> · {otherWorktree.path}

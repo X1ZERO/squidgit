@@ -30,6 +30,12 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
 
+### 0.9.1
+- Clear progress: a floating card with an animated squid shows what's running, git's real progress for fetch/pull/push/clone (e.g. "Downloading · 57%"), and elapsed time. The busy toolbar button is highlighted and other git buttons wait until it finishes.
+- Opening a repo shows a proper loading screen.
+- After a checkout (double-click, menu, PR, or even the terminal) the graph jumps to the new HEAD and flashes the row.
+- Single-click a branch or tag in the sidebar to jump to its commit. If it's older than the loaded history, more history loads automatically.
+
 ### Merge editor (0.9.0)
 - Click a file under **Conflicts** to open the merge editor: each conflict shows **A** (current) and **B** (incoming) next to each other.
 - Per conflict: use A, B, A + B, B + A, the common base, or none, or tick single lines from either side.

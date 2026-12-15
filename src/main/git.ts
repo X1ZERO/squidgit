@@ -88,6 +88,26 @@ interface RunOptions {
   okCodes?: number[]
   /** extra environment (credentials for network commands) */
   env?: Record<string, string>
+  /** report git's progress lines (fetch/pull/push/clone) under this key */
+  progressKey?: string
+}
+
+import type { GitProgress } from '../shared/types.ts'
+export type { GitProgress }
+type ProgressSink = (key: string, p: GitProgress | null) => void
+let progressSink: ProgressSink = () => {}
+export function setProgressSink(fn: ProgressSink) {
+  progressSink = fn
+}
+const PROGRESS_CMDS = new Set(['fetch', 'pull', 'push', 'clone'])
+const PROGRESS_LINE = /^(?:remote:\s*)?([A-Za-z][A-Za-z ]*?):\s+(\d{1,3})%/
+/** drop git's progress lines so error messages and output stay readable */
+function stripProgress(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.split('\r').pop()!)
+    .filter((l) => !PROGRESS_LINE.test(l.trim()))
+    .join('\n')
 }
 
 /**
@@ -103,7 +123,7 @@ export function setAuthResolver(fn: AuthResolver) {
 /** Run a command that contacts `remote` (null = all remotes) with the repo's account credentials. */
 async function net(repo: string, args: string[], remote: string | null, opts: RunOptions = {}) {
   const env = await authResolver(repo, remote)
-  return runFull(repo, args, { ...opts, env: { ...env, ...opts.env } })
+  return runFull(repo, args, { progressKey: repo, ...opts, env: { ...env, ...opts.env } })
 }
 
 export function run(repo: string, args: string[], opts: RunOptions = {}): Promise<string> {
@@ -116,6 +136,10 @@ export function runFull(
   opts: RunOptions = {}
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   const ok = opts.okCodes ?? [0]
+  const key = opts.progressKey
+  const command = args[0]
+  const progress = key !== undefined && PROGRESS_CMDS.has(command)
+  if (progress && !args.includes('--progress')) args = [command, '--progress', ...args.slice(1)]
   const gitArgs = ['-c', 'core.quotepath=false', '-c', 'color.ui=false', ...args]
   const gitEnv: Record<string, string> = {
     GIT_TERMINAL_PROMPT: '0',
@@ -137,7 +161,28 @@ export function runFull(
     const out: Buffer[] = []
     const err: Buffer[] = []
     child.stdout.on('data', (d: Buffer) => out.push(d))
-    child.stderr.on('data', (d: Buffer) => err.push(d))
+    let tail = ''
+    let lastSent = 0
+    let lastKey = ''
+    child.stderr.on('data', (d: Buffer) => {
+      err.push(d)
+      if (!progress) return
+      tail = (tail + d.toString('utf8')).slice(-400)
+      const segs = tail.split(/[\r\n]/).map((x) => x.trim()).filter(Boolean)
+      for (let i = segs.length - 1; i >= 0; i--) {
+        const m = PROGRESS_LINE.exec(segs[i])
+        if (!m) continue
+        const now = Date.now()
+        const k = m[1] + m[2]
+        if (k !== lastKey && (now - lastSent > 120 || m[2] === '100')) {
+          lastSent = now
+          lastKey = k
+          progressSink(key!, { phase: m[1], percent: Math.min(100, +m[2]), command })
+        }
+        break
+      }
+    })
+    if (progress) progressSink(key!, { phase: 'Connecting', percent: null, command })
     child.on('error', (e) =>
       reject(
         new GitError(
@@ -151,8 +196,10 @@ export function runFull(
       )
     )
     child.on('close', (code) => {
+      if (progress) progressSink(key!, null)
       const stdout = Buffer.concat(out).toString('utf8')
-      const stderr = Buffer.concat(err).toString('utf8')
+      const rawErr = Buffer.concat(err).toString('utf8')
+      const stderr = progress ? stripProgress(rawErr).trim() : rawErr
       if (code !== null && ok.includes(code)) resolvePromise({ stdout, stderr, code })
       else {
         let msg = (stderr || stdout).trim() || `git ${args[0]} failed with code ${code}`
@@ -198,7 +245,7 @@ export async function clone(url: string, target: string, env: Record<string, str
     throw new Error(`Folder is not empty: ${target}`)
   const parent = parentDir(target)
   await mkdir(fsPath(parent), { recursive: true })
-  await runFull(parent, ['clone', '--progress', url, toGit(parent, target)], { env })
+  await runFull(parent, ['clone', '--progress', url, toGit(parent, target)], { env, progressKey: target })
   return target
 }
 
