@@ -9,7 +9,9 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Commit graph**: every branch, remote and tag, with coloured lanes. Search by message, author, SHA or ref. Right-click a commit to check it out, branch, tag, cherry-pick, revert, merge, rebase or reset.
 - **Stage and commit**: stage or unstage whole files, single hunks, or **individual lines** (click lines; Shift-click selects a range). Discard by file, hunk or line. Amend the last commit. `Ctrl/⌘+Enter` commits.
 - **Branches**: check out (double-click), create, rename, delete, merge, rebase, set upstream. Ahead/behind counts are shown.
-- **Conflicts**: a banner offers Continue and Abort. For each file you can take ours or theirs, or mark it resolved.
+- **Conflicts**: a banner offers Continue and Abort. The merge editor shows each conflict with A (current) and B (incoming) side by side: pick a side, both, or single lines, edit the result, then save and mark it resolved. "Open in editor" jumps to the conflict line in VS Code, Cursor or your editor.
+- **Project files**: browse every file in the working copy or at any commit, with history and blame.
+- **Clear progress** for fetch, pull, push and clone, and automatic updates.
 - **Multiple remotes**: add, edit, rename and remove remotes. Fetch all or one remote, pull or push to any remote, and force-push with lease.
 - **Pull requests**: list, create and check out GitHub PRs and GitLab MRs. Self-hosted GitLab and GitHub Enterprise also work. Fork PRs are fetched as `pr/<n>`.
 - **Multiple accounts**: add as many accounts as you like, even several for the same host (for example a personal and a work GitHub). Each account can have a token (for HTTPS and the PR/MR API), an SSH key, and a commit name/email. Each repo picks one account per host: click the chip next to a remote.
@@ -30,33 +32,8 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - Stash (save / pop / apply / drop), tags (create / push / delete), init, and recent repositories.
 
 
-### 0.9.1
-- Clear progress: a floating card with an animated squid shows what's running, git's real progress for fetch/pull/push/clone (e.g. "Downloading · 57%"), and elapsed time. The busy toolbar button is highlighted and other git buttons wait until it finishes.
-- Opening a repo shows a proper loading screen.
-- After a checkout (double-click, menu, PR, or even the terminal) the graph jumps to the new HEAD and flashes the row.
-- Single-click a branch or tag in the sidebar to jump to its commit. If it's older than the loaded history, more history loads automatically.
 
-### Merge editor (0.9.0)
-- Click a file under **Conflicts** to open the merge editor: each conflict shows **A** (current) and **B** (incoming) next to each other.
-- Per conflict: use A, B, A + B, B + A, the common base, or none, or tick single lines from either side.
-- The **Result** box is editable: type your own fix right in the app (Tab inserts a tab).
-- Prev/next conflict, "x of y left", All A / All B, Start over (puts the original conflict back), Save, and **Save & mark resolved**, which stages the file and jumps to the next conflicted file.
-- Labels follow the operation (merge, rebase, cherry-pick, revert), so during a rebase B is "your commit".
-- Changed/deleted and binary conflicts get Keep A / Keep B / Delete instead.
-- **Open in editor**: set your editor in Settings (e.g. `code`, `cursor`); VS Code and Cursor open at the conflict line. Edits made there are picked up when you come back to Squidgit.
-
-### 0.8.1
-- Commit graph uses date order, so busy repos with many merges (e.g. a long-lived `uat` branch) stay compact instead of spreading across dozens of lanes.
-- The graph stays inside its own column; lanes past the edge show as a coloured dot at the edge.
-- Resize columns by dragging the dividers in the header (Graph, Author, Date, SHA). Double-click a divider to reset. Widths are remembered.
-- Zoom: Ctrl/⌘ + `+` / `-`, and Ctrl/⌘ + `0` to reset. Zoom is remembered.
-- Code with tab indentation no longer pushes lines off to the right in previews.
-
-### Project files (0.8.0)
-- **Sidebar → Files**: the whole working copy as a folder tree, not only changed files. Changed files get a status letter, folders show how many changes they contain, and "Changed" filters to just those.
-- Click a file to read it with line numbers and code colours; changed files open their diff. Every file has History and Blame.
-- **Commit details → All files**: browse the full project as it was at that commit and open any file at that version.
-- Type in "Find in N files…" to jump to any file by name.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Requirements
 
@@ -70,15 +47,42 @@ npm install
 npm run dev        # starts the app with hot reload
 ```
 
-## Install the prebuilt app
+## Install
 
-- **macOS**: unzip `Squidgit-…-mac-arm64.zip` (Apple Silicon) or `…-mac-x64.zip` (Intel) and drag `Squidgit.app` to Applications. It isn't signed, so run this once in Terminal:
+Download the latest version from **[Releases](https://github.com/OWNER/squidgit/releases/latest)**.
+
+- **Windows:** run `Squidgit-x.y.z-win-x64.exe`. It installs for your user only (no admin rights needed) and adds a Start menu entry. If SmartScreen warns you (the app isn't code-signed yet), click **More info**, then **Run anyway**.
+- **macOS:** open `Squidgit-x.y.z-mac-arm64.dmg` (Apple Silicon) or `-mac-x64.dmg` (Intel) and drag Squidgit to Applications. Until the app is signed by Apple, macOS may say it "is damaged" or "can't be opened". Run this once in Terminal:
   ```bash
-  xattr -cr /Applications/Squidgit.app && codesign --force --deep -s - /Applications/Squidgit.app
+  xattr -cr /Applications/Squidgit.app
   ```
-- **Windows**: unzip `Squidgit-…-win-x64.zip` anywhere and run `Squidgit.exe`. On the SmartScreen warning, click *More info*, then *Run anyway*.
 
-For proper installers (`.dmg` and Windows `Setup.exe`), push this repo to GitHub and run the **Build installers** workflow (Actions tab), or push a tag like `v0.2.0`. The installers are attached to the release.
+**Updates:** Squidgit checks GitHub for new versions a few seconds after it starts, then every few hours (Settings → About). On Windows the update downloads in the background and a **Restart to update** button appears in the title bar. On macOS (until it's signed) you get a link to download the new version.
+
+**Found a bug?** Settings → About → **Report a problem** opens a GitHub issue with your version and OS filled in.
+
+## Releasing a new version (maintainers)
+
+1. Update `version` in `package.json` and add a section for it at the top of `CHANGELOG.md`.
+2. Commit, then tag and push:
+   ```bash
+   git tag v1.0.1 && git push && git push --tags
+   ```
+3. The **Release** workflow builds the Windows installer and both macOS disk images, uploads them with the update files (`latest.yml`, `latest-mac.yml`), takes the notes from `CHANGELOG.md`, and publishes the release. Installed apps pick it up automatically.
+
+The tag must match `package.json`, or the workflow stops. Running the workflow by hand (Actions → Release → Run workflow) only builds the installers as downloadable artifacts.
+
+### Code signing (optional, recommended)
+
+Without signing, the builds work but show the warnings above. Add these repository secrets (Settings → Secrets and variables → Actions) and the workflow signs automatically:
+
+| Platform | Secrets | Where from |
+| --- | --- | --- |
+| macOS | `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD` | "Developer ID Application" certificate exported as .p12, then base64 (`base64 -i cert.p12`) |
+| macOS notarization | `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` | your Apple ID, an [app-specific password](https://account.apple.com), and your team ID |
+| Windows | `WIN_CERT_PFX_BASE64`, `WIN_CERT_PASSWORD` | a code-signing certificate as .pfx, then base64 |
+
+Signed macOS builds also update themselves in place, like Windows.
 
 ## Build an installer yourself
 
@@ -86,7 +90,7 @@ Build each platform on that platform:
 
 ```bash
 npm run dist:mac   # on a Mac     → release/Squidgit-x.y.z-arm64.dmg (+ x64)
-npm run dist:win   # on Windows   → release/Squidgit Setup x.y.z.exe
+npm run dist:win   # on Windows   → release/Squidgit-x.y.z-win-x64.exe
 ```
 
 The builds are unsigned. On macOS, the first time you open the app, right-click it and choose **Open**, or run `xattr -cr /Applications/Squidgit.app`. On Windows, SmartScreen shows a warning: click **More info**, then **Run anyway**.

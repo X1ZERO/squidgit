@@ -5,6 +5,7 @@ import { api } from '../lib/repo'
 import { useUi } from '../lib/ui'
 import { addToWorkspace } from './Home'
 import { SquidMark } from './Logo'
+import { UpdatePill } from './Update'
 import { GlobalSearch } from './GlobalSearch'
 
 interface Props {
@@ -102,6 +103,7 @@ export function TitleBar(p: Props) {
         </button>
       </div>
       <div className="tb-drag" />
+      <UpdatePill />
       <GlobalSearch repo={activeRepo?.path ?? null} />
       <button className="tb-icon" title="Settings" aria-label="Settings" onClick={p.onSettings}>
         <Gear size={17} />

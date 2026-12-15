@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('onGitProgress', (cb: (key: string, p: unknown) 
   ipcRenderer.on('git-progress', h)
   return () => ipcRenderer.removeListener('git-progress', h)
 })
+contextBridge.exposeInMainWorld('onUpdateState', (cb: (s: unknown) => void) => {
+  const h = (_e: unknown, s: unknown) => cb(s)
+  ipcRenderer.on('update-state', h)
+  return () => ipcRenderer.removeListener('update-state', h)
+})
 contextBridge.exposeInMainWorld('onZoom', (cb: (percent: number) => void) => {
   const h = (_e: unknown, p: number) => cb(p)
   ipcRenderer.on('zoom-changed', h)

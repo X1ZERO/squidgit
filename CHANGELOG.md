@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-15
+
+First official release. 🦑
+
+### Highlights
+- **Commit graph** with author avatars, branch and tag labels, resizable columns and fast scrolling through large histories.
+- **Stage and commit** whole files, hunks or single lines.
+- **Branches:** checkout, create, rename, delete, merge, rebase, cherry-pick, revert, reset. Drag a branch onto another to merge or rebase.
+- **Undo / redo** for local operations (Ctrl/⌘ Z, Ctrl/⌘ Shift Z).
+- **Merge editor** for conflicts: pick A, B or both, or single lines, then edit the result in place. "Open in editor" for VS Code, Cursor and others.
+- **GitHub and GitLab pull requests:** list, create, check out and merge.
+- **Multiple accounts and remotes**, tokens kept in the OS keychain. SSH keys supported.
+- **Auto-stash** on branch switch, **worktrees**, **WSL2 repos** on Windows.
+- **Detective mode:** file history, blame, and searching for when text was added or removed.
+- **Project files** browser for the working copy and any commit.
+- Repo tabs, workspaces, global search (Ctrl/⌘ K), pastel light and dark themes, zoom (Ctrl/⌘ + / −).
+
+### New in this release
+- **Automatic updates** from GitHub Releases (Settings → About). On Windows updates download in the background, then "Restart to update". macOS builds without an Apple signature show a download link instead.
+- **Report a problem** (Settings → About) opens a GitHub issue with your version and OS filled in.
+- Proper Windows installer (Start menu and uninstaller) and macOS disk images.
+
+## [0.9.1] - 2026-12-15
+- Clear progress card for fetch, pull, push and clone with real percentages.
+- The graph jumps to the branch after checkout. Single-click a branch or tag to jump to it.
+
+## [0.9.0] - 2026-12-11
+- Merge editor for conflicts. Open in editor.
+
+## [0.8.1] - 2026-12-11
+- Compact date-ordered graph, resizable columns, zoom shortcuts.
+
+## [0.8.0] - 2026-12-11
+- Project files browser.
+
+## [0.7.0] - 2026-12-10
+- Undo / redo, drag-and-drop merge and rebase.

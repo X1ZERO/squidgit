@@ -5,6 +5,7 @@ declare global {
     api: Api
     platform: string
     onZoom: (cb: (percent: number) => void) => () => void
+    onUpdateState: (cb: (s: import('../shared/types').UpdateState) => void) => () => void
     onGitProgress: (cb: (key: string, p: import('../shared/types').GitProgress | null) => void) => () => void
     onZoom: (cb: (percent: number) => void) => () => void
   }

@@ -1,8 +1,8 @@
 {
   "name": "squidgit",
   "productName": "Squidgit",
-  "version": "0.9.1",
-  "description": "A lightweight, free Git GUI: commit graph, staging, branches, multi-remote and GitHub/GitLab pull requests.",
+  "version": "1.0.0",
+  "description": "A cute, fast Git GUI for macOS and Windows",
   "author": "Mez",
   "license": "MIT",
   "main": "./out/main/index.js",
@@ -69,9 +69,11 @@
       "signAndEditExecutable": false
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "Squidgit-Setup-${version}.${ext}"
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Squidgit-${version}-win-${arch}.${ext}",
+      "shortcutName": "Squidgit",
+      "uninstallDisplayName": "Squidgit"
     },
     "artifactName": "Squidgit-${version}-${arch}.${ext}",
     "afterPack": "build/after-pack.cjs",
@@ -83,6 +85,17 @@
     ],
     "linux": {
       "icon": "build/icon.png"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "OWNER",
+        "repo": "squidgit",
+        "releaseType": "draft"
+      }
+    ],
+    "dmg": {
+      "artifactName": "Squidgit-${version}-mac-${arch}.${ext}"
     }
   },
   "devDependencies": {
@@ -104,6 +117,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mez/squidgit.git"
-  }
+    "url": "https://github.com/OWNER/squidgit.git"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "homepage": "https://github.com/OWNER/squidgit"
 }

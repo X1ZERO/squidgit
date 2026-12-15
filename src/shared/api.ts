@@ -99,6 +99,13 @@ export interface Api {
   resolveDelete(repo: string, path: string): Promise<void>
   /** open a repo file in the editor from Settings (or the system default app); line is 1-based */
   openInEditor(repo: string, path: string, line?: number): Promise<void>
+  updateState(): Promise<import('./types').UpdateState>
+  checkForUpdates(): Promise<import('./types').UpdateState>
+  /** restart into the downloaded update, or open the release page */
+  installUpdate(): Promise<void>
+  /** open a pre-filled GitHub issue */
+  reportProblem(): Promise<void>
+  appInfo(): Promise<{ version: string; electron: string; platform: string; arch: string; repoUrl: string }>
   applyPatch(repo: string, patch: string, opts: { cached: boolean; reverse: boolean }): Promise<void>
   commit(repo: string, message: string, amend: boolean): Promise<void>
   lastCommitMessage(repo: string): Promise<string>

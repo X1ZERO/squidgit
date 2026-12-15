@@ -11,6 +11,9 @@ import * as history from './history.ts'
 import { parseRemoteUrl } from '../shared/remoteUrl'
 import type { Api } from '../shared/api'
 import type { RepoInfo, RepoSummary } from '../shared/types'
+import * as updater from './updater.ts'
+import { repoUrl } from '../shared/release.ts'
+import os from 'node:os'
 import { isWslPath, normalizeWslPath, parseWslPath, toUnc } from '../shared/wsl.ts'
 
 // Apps launched from Finder get a minimal PATH; make Homebrew / MacPorts git visible.
@@ -224,6 +227,32 @@ const handlers: Api = {
   saveResolution: git.saveResolution,
   restartConflict: git.restartConflict,
   resolveDelete: (repo, path) => history.record(repo, `Delete ${path}`, 'discard', () => git.resolveDelete(repo, path)),
+  updateState: async () => updater.current(),
+  checkForUpdates: () => updater.check(),
+  installUpdate: () => updater.install(),
+  async reportProblem() {
+    const body = [
+      '**What happened?**',
+      '',
+      '',
+      '**What did you expect?**',
+      '',
+      '',
+      '**Steps to reproduce**',
+      '1. ',
+      '',
+      '---',
+      `Squidgit ${app.getVersion()} · ${process.platform} ${process.arch} · ${os.release()} · Electron ${process.versions.electron}`
+    ].join('\n')
+    await shell.openExternal(`${repoUrl()}/issues/new?body=${encodeURIComponent(body)}`)
+  },
+  appInfo: async () => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    platform: process.platform,
+    arch: process.arch,
+    repoUrl: repoUrl()
+  }),
   async openInEditor(repo, path, line) {
     const rel = posix.normalize(path.replace(/\\/g, '/'))
     if (rel.startsWith('../') || posix.isAbsolute(rel)) throw new Error('Path is outside the repository')
@@ -443,6 +472,7 @@ app.whenReady().then(() => {
     )
   } else Menu.setApplicationMenu(null)
   createWindow()
+  updater.start().catch(() => {})
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

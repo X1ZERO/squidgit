@@ -3,6 +3,7 @@ import type { Account, AccountInput, Prefs, ProviderKind } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
 import { applyTheme } from '../lib/theme'
+import { AboutPanel } from './Update'
 import { resetAuthorPhotos } from '../lib/authors'
 
 const EMPTY: AccountInput = {
@@ -21,7 +22,7 @@ const KIND_LABEL: Record<ProviderKind, string> = { github: 'GitHub', gitlab: 'Gi
 
 export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
   const ui = useUi()
-  const [tab, setTab] = useState<'accounts' | 'prefs'>('accounts')
+  const [tab, setTab] = useState<'accounts' | 'prefs' | 'about'>('accounts')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [form, setForm] = useState<AccountInput | null>(null)
   const [prefs, setPrefs] = useState<Prefs | null>(null)
@@ -70,6 +71,9 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
             </button>
             <button className={tab === 'prefs' ? 'on' : ''} onClick={() => setTab('prefs')}>
               Preferences
+            </button>
+            <button className={tab === 'about' ? 'on' : ''} onClick={() => setTab('about')}>
+              About
             </button>
           </div>
         </div>
@@ -219,6 +223,7 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
           </>
         )}
 
+        {tab === 'about' && prefs && <AboutPanel autoUpdate={prefs.autoUpdate} onAutoUpdate={(v) => updatePrefs({ autoUpdate: v })} />}
         {tab === 'prefs' && prefs && (
           <>
             <label className="field">

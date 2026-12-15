@@ -86,6 +86,7 @@ export function prefs(): Prefs {
     cloneDir: p.cloneDir || join(app.getPath('home'), 'Projects'),
     cloneByOwner: p.cloneByOwner ?? false,
     editor: typeof p.editor === 'string' ? p.editor : '',
+    autoUpdate: p.autoUpdate ?? true,
     zoom: typeof p.zoom === 'number' ? Math.max(-3, Math.min(4, p.zoom)) : 0
   }
 }

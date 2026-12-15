@@ -3300,3 +3300,49 @@ pre, code, .code, .diff-code, .code-table, .dl-code, .preview, .pv-line, .pv-tex
 :root[data-theme='dark'] .activity {
   background: linear-gradient(90deg, rgba(185, 160, 255, 0.18), rgba(185, 160, 255, 0) 75%), #221d3b;
 }
+
+/* ---- updates / about ---- */
+.update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  margin-right: 8px;
+  border-radius: 999px;
+  border: 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: var(--accent-dim);
+  color: var(--accent-text);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  white-space: nowrap;
+}
+.update-pill.ready {
+  background: linear-gradient(90deg, #8b7cf6, #b9a8ff);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(139, 124, 246, 0.4);
+  animation: pill-glow 2.4s ease-in-out infinite;
+}
+.update-pill.muted { cursor: default; opacity: 0.85; }
+@keyframes pill-glow {
+  50% { box-shadow: 0 4px 20px rgba(139, 124, 246, 0.7); }
+}
+.spin { animation: spin 0.9s linear infinite; }
+.about { display: grid; gap: 16px; padding-top: 6px; }
+.about-head { display: flex; align-items: center; gap: 14px; }
+.about-squid { width: 64px; height: 64px; }
+.about-name { font-family: 'Fredoka', var(--ui); font-size: 22px; font-weight: 700; color: var(--text); }
+.about-update {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--hover);
+}
+.about-update.error { box-shadow: inset 3px 0 0 #ff8a8a; }
+.about-update.ready, .about-update.available { box-shadow: inset 3px 0 0 var(--accent); }
+.about-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.about-btns button { display: inline-flex; align-items: center; gap: 6px; }

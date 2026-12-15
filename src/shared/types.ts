@@ -159,6 +159,8 @@ export interface Prefs {
   cloneByOwner: boolean
   /** command to open files in, e.g. "code" or "cursor"; empty = system default app */
   editor: string
+  /** check GitHub for new versions */
+  autoUpdate: boolean
   /** Electron zoom level: 0 = 100%, each step is about 20% */
   zoom: number
 }
@@ -243,4 +245,17 @@ export interface GitProgress {
   percent: number | null
   /** the command being run, e.g. "fetch" */
   command: string
+}
+
+export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
+export interface UpdateState {
+  status: UpdateStatus
+  /** running version */
+  current: string
+  /** newest version found */
+  version?: string
+  percent?: number
+  error?: string
+  /** "install" = downloads and restarts in place; "download" = opens the release page (unsigned macOS) */
+  mode: 'install' | 'download'
 }
