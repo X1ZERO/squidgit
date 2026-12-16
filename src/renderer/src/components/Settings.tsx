@@ -236,6 +236,13 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
               </select>
             </label>
             <label className="field">
+              <span>Submodules</span>
+              <select value={prefs.submodules} onChange={(e) => updatePrefs({ submodules: e.target.value as Prefs['submodules'] })}>
+                <option value="auto">Update them after checkout, pull, merge and reset</option>
+                <option value="off">Leave them alone (update by hand)</option>
+              </select>
+            </label>
+            <label className="field">
               <span>When switching branches with uncommitted changes</span>
               <select value={prefs.autoStash} onChange={(e) => updatePrefs({ autoStash: e.target.value as Prefs['autoStash'] })}>
                 <option value="carry">Auto-stash and bring changes along (GitKraken style)</option>

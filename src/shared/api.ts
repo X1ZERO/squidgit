@@ -46,7 +46,7 @@ export interface Api {
   forgetRepo(path: string): Promise<void>
   initRepo(path: string): Promise<RepoInfo>
   /** clone into exactly `targetDir` (created if missing) */
-  cloneRepo(url: string, targetDir: string, accountId: string | null): Promise<RepoInfo>
+  cloneRepo(url: string, targetDir: string, accountId: string | null, submodules?: boolean): Promise<RepoInfo>
   openExternal(url: string): Promise<void>
   showInFolder(path: string): Promise<void>
   joinPath(...parts: string[]): Promise<string>
@@ -99,6 +99,10 @@ export interface Api {
   resolveDelete(repo: string, path: string): Promise<void>
   /** open a repo file in the editor from Settings (or the system default app); line is 1-based */
   openInEditor(repo: string, path: string, line?: number): Promise<void>
+  submodules(repo: string): Promise<import('./types').Submodule[]>
+  /** init (when needed) and update; empty paths = all */
+  submoduleUpdate(repo: string, paths: string[], init: boolean): Promise<void>
+  submoduleDiff(repo: string, req: { path: string; staged?: boolean; commit?: string }): Promise<import('./types').SubmoduleDiff>
   updateState(): Promise<import('./types').UpdateState>
   checkForUpdates(): Promise<import('./types').UpdateState>
   /** restart into the downloaded update, or open the release page */

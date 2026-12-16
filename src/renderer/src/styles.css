@@ -3381,3 +3381,60 @@ pre, code, .code, .diff-code, .code-table, .dl-code, .preview, .pv-line, .pv-tex
   background: linear-gradient(90deg, rgba(140, 118, 240, 0.14), rgba(140, 118, 240, 0) 75%), #1e1f23;
 }
 .moon-pastel { color: var(--accent-text); }
+
+/* ---- submodules ---- */
+.sub-file-ic { margin-right: 4px; vertical-align: -1px; color: var(--accent-text); }
+.sub-tag { color: var(--accent-text); }
+.ab.muted { background: var(--hover); color: var(--muted); }
+.sb-hint { padding: 8px 14px; font-size: 11.5px; color: var(--muted); }
+.subview { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.subview .diff-head { gap: 8px; flex-wrap: wrap; }
+.subview .diff-head button { display: inline-flex; align-items: center; gap: 4px; }
+.sub-ic { color: var(--accent-text); flex: none; }
+.sub-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sub-title .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
+.sub-body { flex: 1; overflow: auto; padding: 18px 20px 60px; }
+.sub-move {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--hover);
+  margin-bottom: 14px;
+}
+.sub-sha {
+  font: 700 14px var(--mono);
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--bg3, var(--hover));
+  color: var(--muted);
+}
+.sub-sha.to { background: var(--accent-dim); color: var(--accent-text); }
+.sub-summary { font-weight: 700; color: var(--text); }
+.sub-dirty { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sub-body h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.sub-commit {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.sub-commit:hover { background: var(--hover); }
+.sub-commit code { font: 12px var(--mono); color: var(--muted); }
+.sub-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.sub-mark { width: 14px; font-weight: 800; text-align: center; }
+.sub-commit.add .sub-mark { color: #2fbf7f; }
+.sub-commit.del .sub-mark { color: #ff7a8a; }
+.sub-commit.del .sub-subject { opacity: 0.75; }
+.sub-help { margin-top: 18px; }
+.sub-dirty {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--warn-bg, rgba(255, 184, 77, 0.14));
+  border: 1px solid var(--warn-line, rgba(255, 184, 77, 0.35));
+  font-size: 13px;
+}

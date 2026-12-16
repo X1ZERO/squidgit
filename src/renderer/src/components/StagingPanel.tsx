@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Box } from 'lucide-react'
 import type { FileChange, RepoStatus } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useUi } from '../lib/ui'
@@ -113,8 +114,20 @@ export function StagingPanel({ repo, status, refresh, activePath, onOpenDiff, on
     >
       <span className={`fstat s-${statusLetter(f, isStaged)}`}>{statusLetter(f, isStaged)}</span>
       <span className="fpath">
-        <span className="fname">{f.path.split('/').pop()}</span>
-        <span className="fdir">{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''}</span>
+        <span className="fname">
+          {f.submodule && <Box size={12} className="sub-file-ic" />}
+          {f.path.split('/').pop()}
+        </span>
+        {f.submodule ? (
+          <span className="fdir sub-tag">
+            submodule
+            {isStaged
+              ? ' · new commit recorded'
+              : `${f.submodule.commit ? ' · moved' : ''}${f.submodule.modified ? ' · edited inside' : f.submodule.untracked ? ' · new files inside' : ''}`}
+          </span>
+        ) : (
+          <span className="fdir">{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''}</span>
+        )}
       </span>
       <span className="fbtns" onClick={(e) => e.stopPropagation()}>
         {isStaged ? (

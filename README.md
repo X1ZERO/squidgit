@@ -10,6 +10,7 @@ A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and
 - **Stage and commit**: stage or unstage whole files, single hunks, or **individual lines** (click lines; Shift-click selects a range). Discard by file, hunk or line. Amend the last commit. `Ctrl/⌘+Enter` commits.
 - **Branches**: check out (double-click), create, rename, delete, merge, rebase, set upstream. Ahead/behind counts are shown.
 - **Conflicts**: a banner offers Continue and Abort. The merge editor shows each conflict with A (current) and B (incoming) side by side: pick a side, both, or single lines, edit the result, then save and mark it resolved. "Open in editor" jumps to the conflict line in VS Code, Cursor or your editor.
+- **Submodules**: clone with submodules, see each one's state in the sidebar, review a submodule change as a list of commits, and keep submodules in step after checkout and pull.
 - **Project files**: browse every file in the working copy or at any commit, with history and blame.
 - **Clear progress** for fetch, pull, push and clone, and automatic updates.
 - **Multiple remotes**: add, edit, rename and remove remotes. Fetch all or one remote, pull or push to any remote, and force-push with lease.

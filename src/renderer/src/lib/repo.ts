@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Account, Branch, Commit, Prefs, Remote, RemoteProvider, RepoAccount, RepoStatus, Stash, Tag, Worktree } from '@shared/types'
+import type { Account, Branch, Commit, Prefs, Remote, RemoteProvider, RepoAccount, RepoStatus, Stash, Tag, Worktree, Submodule } from '@shared/types'
 
 export interface RepoData {
   commits: Commit[]
@@ -10,6 +10,7 @@ export interface RepoData {
   tags: Tag[]
   providers: RemoteProvider[]
   worktrees: Worktree[]
+  submodules: Submodule[]
   repoAccounts: RepoAccount[]
   accounts: Account[]
   prefs: Prefs
@@ -28,7 +29,7 @@ export function useRepoData(repo: string, limit: number, active = true) {
 
   const load = useCallback(async () => {
     try {
-      const [commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo] = await Promise.all([
+      const [commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo, submodules] = await Promise.all([
         api.log(repo, limit),
         api.status(repo),
         api.branches(repo),
@@ -40,9 +41,10 @@ export function useRepoData(repo: string, limit: number, active = true) {
         api.repoAccounts(repo),
         api.accounts(),
         api.prefs(),
-        api.undoState(repo).catch(() => ({ undo: null, redo: null, undoPushed: false }))
+        api.undoState(repo).catch(() => ({ undo: null, redo: null, undoPushed: false })),
+        api.submodules(repo).catch(() => [])
       ])
-      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo, limit })
+      setData({ commits, status, branches, remotes, stashes, tags, providers, worktrees, repoAccounts, accounts, prefs, undo, submodules, limit })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

@@ -11,7 +11,10 @@ import {
   Plus,
   RotateCw,
   Settings as Gear,
-  Tag
+  Tag,
+  Box,
+  Boxes,
+  RefreshCw
 } from 'lucide-react'
 import type { Branch, RepoInfo } from '@shared/types'
 import type { Actions } from '../lib/actions'
@@ -21,7 +24,7 @@ import type { Selection } from './RepoView'
 import { SquidMark } from './Logo'
 import { dragRef, dropRef } from '../lib/dnd'
 
-type Nav = 'changes' | 'branches' | 'tags' | 'remotes' | 'stashes' | 'worktrees'
+type Nav = 'changes' | 'branches' | 'tags' | 'remotes' | 'stashes' | 'worktrees' | 'submodules'
 
 interface Props {
   repo: RepoInfo
@@ -198,6 +201,15 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
           on={nav === 'worktrees'}
           onClick={() => setNav('worktrees')}
         />
+        {data.submodules.length > 0 && (
+          <NavItem
+            icon={<Boxes size={17} />}
+            label="Submodules"
+            count={data.submodules.filter((s) => s.state !== 'ok' || s.modified).length || data.submodules.length}
+            on={nav === 'submodules'}
+            onClick={() => setNav('submodules')}
+          />
+        )}
         <NavItem icon={<Gear size={17} />} label="Settings" on={false} onClick={() => window.dispatchEvent(new Event('squidgit:open-settings'))} />
       </nav>
 
@@ -370,6 +382,68 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
             </div>
           ))}
 
+              </>
+            )}
+            {nav === 'submodules' && (
+              <>
+                <PanelHead
+                  title="Submodules"
+                  action={
+                    <button className="icon-btn" title="Initialize and update all" aria-label="Update all submodules" onClick={() => actions.updateSubmodules([], true)}>
+                      <RefreshCw size={13} />
+                    </button>
+                  }
+                />
+                {data.submodules.map((s) => {
+                  const badge =
+                    s.state === 'uninitialized'
+                      ? { cls: 'muted', text: 'not set up', tip: 'Not downloaded yet. Double-click or right-click → Initialize.' }
+                      : s.state === 'moved'
+                        ? { cls: 'down', text: 'moved', tip: `Checked out ${s.current?.slice(0, 7)}, the repo records ${s.recorded?.slice(0, 7)}` }
+                        : s.state === 'conflict'
+                          ? { cls: 'down', text: 'conflict', tip: 'Merge conflict on the submodule commit' }
+                          : s.modified || s.untracked
+                            ? { cls: 'up', text: 'changes', tip: 'Has uncommitted changes inside. Open it to commit them.' }
+                            : null
+                  return (
+                    <div
+                      key={s.path}
+                      className="sb-item"
+                      title={`${s.path}\n${s.url}${s.describe ? `\n${s.describe}` : ''}`}
+                      onClick={() => {
+                        const f = data.status.files.find((x) => x.path === s.path)
+                        if (f) window.dispatchEvent(new CustomEvent('squidgit:open-submodule-diff', { detail: { repo: repo.path, path: s.path, staged: !f.unstaged && f.staged } }))
+                      }}
+                      onDoubleClick={() => (s.state === 'uninitialized' ? actions.updateSubmodules([s.path], true) : actions.openSubmodule(s.path))}
+                      onContextMenu={(e) =>
+                        ui.menu(e, [
+                          { label: 'Open in new tab', onClick: () => actions.openSubmodule(s.path), disabled: s.state === 'uninitialized' },
+                          s.state === 'uninitialized'
+                            ? { label: 'Initialize (download)', onClick: () => actions.updateSubmodules([s.path], true) }
+                            : { label: 'Update to recorded commit', onClick: () => actions.updateSubmodules([s.path], false), disabled: s.state === 'ok' },
+                          { separator: true },
+                          { label: 'Show in folder', onClick: () => api.showInFolder(`${repo.path}/${s.path}`) },
+                          { label: 'Copy path', onClick: () => actions.copy(s.path) },
+                          { label: 'Copy URL', onClick: () => actions.copy(s.url), disabled: !s.url }
+                        ])
+                      }
+                    >
+                      <span className="sb-icon">
+                        <Box size={13} />
+                      </span>
+                      <span className="sb-name">
+                        {s.path.split('/').pop()}
+                        {s.path.includes('/') && <span className="wt-dir"> {s.path.split('/').slice(0, -1).join('/')}</span>}
+                      </span>
+                      {badge && (
+                        <span className={`ab ${badge.cls}`} title={badge.tip}>
+                          {badge.text}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+                <div className="sb-hint">Double-click to open a submodule in its own tab.</div>
               </>
             )}
             {nav === 'tags' && (

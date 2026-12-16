@@ -85,6 +85,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
     setMenu({ x: e.clientX, y: e.clientY, items })
   }, [])
 
+  // messages from the main process (e.g. "Done, but updating submodules failed")
+  useEffect(() => window.onAppToast?.((t) => toast(t.text, t.kind)), [toast])
+
   useEffect(() => {
     if (!menu) return
     const close = () => setMenu(null)

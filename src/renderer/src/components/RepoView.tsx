@@ -16,6 +16,7 @@ import { PullRequests } from './PullRequests'
 import { ProjectPanel } from './ProjectPanel'
 import { FileViewer } from './FileViewer'
 import { MergeEditor } from './MergeEditor'
+import { SubmoduleView } from './SubmoduleView'
 import { ActivityBar, useGitProgress } from './ActivityBar'
 import { SquidMark } from './Logo'
 
@@ -37,6 +38,7 @@ type Center =
   | { kind: 'diff'; diff: OpenDiff }
   | { kind: 'detective'; path: string; view: 'history' | 'blame'; rev?: string }
   | { kind: 'file'; path: string; rev: string | null; changed: boolean }
+  | { kind: 'submodule'; path: string; staged?: boolean; commit?: string }
 
 export function RepoView({
   repo,
@@ -93,7 +95,22 @@ export function RepoView({
   }, [data, reveal])
 
   const diff = center?.kind === 'diff' ? center.diff : null
-  const setDiff = useCallback((d: OpenDiff | null) => setCenter(d ? { kind: 'diff', diff: d } : null), [])
+  // submodule paths open the submodule view instead of a text diff
+  const subPaths = useRef<Set<string>>(new Set())
+  subPaths.current = new Set((data?.submodules ?? []).map((s) => s.path))
+  const setDiff = useCallback((d: OpenDiff | null) => {
+    if (d && subPaths.current.has(d.req.path) && d.mode !== 'conflict')
+      setCenter({ kind: 'submodule', path: d.req.path, staged: d.req.staged, commit: d.req.commit })
+    else setCenter(d ? { kind: 'diff', diff: d } : null)
+  }, [])
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ repo: string; path: string; staged?: boolean }>).detail
+      if (d.repo === repo.path) setCenter({ kind: 'submodule', path: d.path, staged: d.staged })
+    }
+    window.addEventListener('squidgit:open-submodule-diff', on)
+    return () => window.removeEventListener('squidgit:open-submodule-diff', on)
+  }, [repo.path])
   const investigate: Investigate = useCallback((path, view, rev) => setCenter({ kind: 'detective', path, view, rev }), [])
 
   /** Open a working-copy file: its diff when it has changes, otherwise the file itself. */
@@ -292,6 +309,20 @@ export function RepoView({
               onClose={() => setCenter(null)}
               onChanged={refresh}
               onInvestigate={investigate}
+            />
+          )}
+          {center?.kind === 'submodule' && (
+            <SubmoduleView
+              key={center.path + (center.staged ? ':s' : '') + (center.commit ?? '')}
+              repo={repo.path}
+              path={center.path}
+              staged={center.staged}
+              commit={center.commit}
+              info={data.submodules.find((s) => s.path === center.path)}
+              onClose={() => setCenter(null)}
+              onChanged={refresh}
+              onOpen={actions.openSubmodule}
+              onUpdate={(paths, init) => actions.updateSubmodules(paths, init)}
             />
           )}
           {center?.kind === 'file' && (

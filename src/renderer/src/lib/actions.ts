@@ -439,6 +439,15 @@ export function useActions(
       async lockWorktree(wt: Worktree) {
         await run(wt.locked ? 'Unlocking' : 'Locking', () => api.lockWorktree(repo, wt.path, !wt.locked), wt.locked ? 'Unlocked' : 'Locked')
       },
+      /** init (if needed) and update submodules; no paths = all of them */
+      async updateSubmodules(paths: string[] = [], init = true) {
+        const what = paths.length === 1 ? paths[0] : paths.length ? `${paths.length} submodules` : 'submodules'
+        await run(`Updating ${what}`, () => api.submoduleUpdate(repo, paths, init), 'Submodules updated')
+      },
+      openSubmodule(path: string) {
+        const sep = repo.includes('\\') && !repo.includes('/') ? '\\' : '/'
+        openRepo(repo.replace(/[\\/]+$/, '') + sep + path.split('/').join(sep))
+      },
       async pruneWorktrees() {
         await run('Pruning worktrees', () => api.pruneWorktrees(repo))
       },

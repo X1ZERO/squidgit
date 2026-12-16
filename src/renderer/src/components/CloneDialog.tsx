@@ -12,6 +12,7 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
   const [accounts, setAccounts] = useState<Account[]>([])
   const [parent, setParent] = useState('')
   const [byOwner, setByOwner] = useState(false)
+  const [withSubs, setWithSubs] = useState(true)
   const [name, setName] = useState('')
   const [nameTouched, setNameTouched] = useState(false)
   const [accountId, setAccountId] = useState('')
@@ -70,7 +71,7 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
     try {
       if (prefs && location === 'windows' && (parent !== prefs.cloneDir || byOwner !== prefs.cloneByOwner))
         await api.setPrefs({ cloneDir: parent, cloneByOwner: byOwner })
-      onCloned(await api.cloneRepo(url.trim(), target, accountId || null))
+      onCloned(await api.cloneRepo(url.trim(), target, accountId || null, withSubs))
     } catch (e) {
       ui.toast(errorText(e), 'error')
     } finally {
@@ -147,6 +148,9 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
         </div>
         <label className="check">
           <input type="checkbox" checked={byOwner} onChange={(e) => setByOwner(e.target.checked)} /> Organize by host and owner
+        </label>
+        <label className="check" title="Also download sub repos (git submodules) the project uses">
+          <input type="checkbox" checked={withSubs} onChange={(e) => setWithSubs(e.target.checked)} /> Include submodules
         </label>
         <div className="clone-target">
           <span className="muted small">Will create</span>

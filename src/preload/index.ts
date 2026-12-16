@@ -18,6 +18,11 @@ contextBridge.exposeInMainWorld('onUpdateState', (cb: (s: unknown) => void) => {
   ipcRenderer.on('update-state', h)
   return () => ipcRenderer.removeListener('update-state', h)
 })
+contextBridge.exposeInMainWorld('onAppToast', (cb: (t: { text: string; kind: 'info' | 'error' }) => void) => {
+  const h = (_e: unknown, t: { text: string; kind: 'info' | 'error' }) => cb(t)
+  ipcRenderer.on('app-toast', h)
+  return () => ipcRenderer.removeListener('app-toast', h)
+})
 contextBridge.exposeInMainWorld('onZoom', (cb: (percent: number) => void) => {
   const h = (_e: unknown, p: number) => cb(p)
   ipcRenderer.on('zoom-changed', h)

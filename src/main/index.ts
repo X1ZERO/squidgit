@@ -144,10 +144,10 @@ const handlers: Api = {
     await git.init(path)
     return openRepo(path)
   },
-  async cloneRepo(url, targetDir, accountId) {
+  async cloneRepo(url, targetDir, accountId, submodules) {
     const account = accountId ? settings.accountById(accountId) : null
     const target = normalizeWslPath(targetDir)
-    const path = await git.clone(url, target, envForClone(url, account, target))
+    const path = await git.clone(url, target, envForClone(url, account, target), { submodules: submodules !== false })
     const parsed = parseRemoteUrl(url)
     if (account && parsed) {
       settings.setRepoAccount((await openRepo(path)).path, parsed.host, account.id)
@@ -228,6 +228,9 @@ const handlers: Api = {
   saveResolution: git.saveResolution,
   restartConflict: git.restartConflict,
   resolveDelete: (repo, path) => history.record(repo, `Delete ${path}`, 'discard', () => git.resolveDelete(repo, path)),
+  submodules: (repo) => git.submodules(repo),
+  submoduleUpdate: (repo, paths, init) => git.submoduleUpdate(repo, paths, init),
+  submoduleDiff: (repo, req) => git.submoduleDiff(repo, req),
   updateState: async () => updater.current(),
   checkForUpdates: () => updater.check(),
   installUpdate: () => updater.install(),
@@ -396,8 +399,40 @@ git.setProgressSink((key, p) => {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('git-progress', { key, progress: p })
 })
 
+/** Operations that move HEAD or the working tree. Afterwards, submodules follow (Settings → Submodules). */
+const MOVES_HEAD = new Set([
+  'checkout',
+  'checkoutRemoteBranch',
+  'checkoutPullRequest',
+  'pull',
+  'merge',
+  'rebase',
+  'mergeInto',
+  'rebaseBranch',
+  'reset',
+  'continueOperation',
+  'cherryPick',
+  'revert',
+  'undo',
+  'redo'
+])
+
+function notify(text: string, kind: 'info' | 'error' = 'info') {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('app-toast', { text, kind })
+}
+
 for (const [name, fn] of Object.entries(handlers)) {
-  ipcMain.handle(name, (_event, ...args: unknown[]) => (fn as (...a: unknown[]) => unknown)(...args))
+  ipcMain.handle(name, async (_event, ...args: unknown[]) => {
+    const result = await (fn as (...a: unknown[]) => unknown)(...args)
+    const repo = args[0]
+    if (MOVES_HEAD.has(name) && typeof repo === 'string' && settings.prefs().submodules === 'auto') {
+      // the main operation already succeeded; a submodule problem is only a warning
+      await git.syncSubmodulesAfterChange(repo).catch((e: unknown) =>
+        notify(`Done, but updating submodules failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`, 'error')
+      )
+    }
+    return result
+  })
 }
 // The preload asks for the method list once, so the API is defined in one place.
 ipcMain.on('api:methods', (event) => {

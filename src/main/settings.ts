@@ -87,6 +87,7 @@ export function prefs(): Prefs {
     cloneByOwner: p.cloneByOwner ?? false,
     editor: typeof p.editor === 'string' ? p.editor : '',
     autoUpdate: p.autoUpdate ?? true,
+    submodules: p.submodules === 'off' ? 'off' : 'auto',
     zoom: typeof p.zoom === 'number' ? Math.max(-3, Math.min(4, p.zoom)) : 0
   }
 }

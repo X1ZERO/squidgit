@@ -92,7 +92,7 @@ interface RunOptions {
   progressKey?: string
 }
 
-import type { GitProgress } from '../shared/types.ts'
+import type { GitProgress, Submodule, SubmoduleDiff } from '../shared/types.ts'
 export type { GitProgress }
 type ProgressSink = (key: string, p: GitProgress | null) => void
 let progressSink: ProgressSink = () => {}
@@ -240,12 +240,20 @@ export async function init(path: string): Promise<void> {
 }
 
 /** Clone into `target`, creating parent folders. `target` must not exist or be empty. */
-export async function clone(url: string, target: string, env: Record<string, string> = {}): Promise<string> {
+export async function clone(
+  url: string,
+  target: string,
+  env: Record<string, string> = {},
+  opts?: { submodules?: boolean }
+): Promise<string> {
   if (existsSync(fsPath(target)) && (await readdir(fsPath(target))).length > 0)
     throw new Error(`Folder is not empty: ${target}`)
   const parent = parentDir(target)
   await mkdir(fsPath(parent), { recursive: true })
-  await runFull(parent, ['clone', '--progress', url, toGit(parent, target)], { env, progressKey: target })
+  await runFull(parent, ['clone', '--progress', ...(opts?.submodules === false ? [] : ['--recurse-submodules']), url, toGit(parent, target)], {
+    env,
+    progressKey: target
+  })
   return target
 }
 
@@ -415,18 +423,24 @@ export async function status(repo: string): Promise<RepoStatus> {
       st.files.push(change(p.slice(2), '?', '?', { untracked: true }))
     } else if (kind === '1') {
       const f = p.split(' ')
-      st.files.push(change(f.slice(8).join(' '), f[1][0], f[1][1]))
+      st.files.push(withSub(change(f.slice(8).join(' '), f[1][0], f[1][1]), f[2]))
     } else if (kind === '2') {
       const f = p.split(' ')
       const path = f.slice(9).join(' ')
       const oldPath = parts[++i]
-      st.files.push({ ...change(path, f[1][0], f[1][1]), oldPath })
+      st.files.push({ ...withSub(change(path, f[1][0], f[1][1]), f[2]), oldPath })
     } else if (kind === 'u') {
       const f = p.split(' ')
       st.files.push(change(f.slice(10).join(' '), f[1][0], f[1][1], { conflicted: true }))
     }
   }
   return st
+}
+
+/** porcelain v2 <sub> field: "N..." for files, "S<c><m><u>" for submodules */
+function withSub(c: FileChange, sub: string | undefined): FileChange {
+  if (!sub || sub[0] !== 'S') return c
+  return { ...c, submodule: { commit: sub[1] === 'C', modified: sub[2] === 'M', untracked: sub[3] === 'U' } }
 }
 
 function change(
@@ -564,6 +578,13 @@ export async function unstage(repo: string, paths: string[]): Promise<void> {
 }
 
 export async function discard(repo: string, paths: string[], untracked: string[]): Promise<void> {
+  // submodules: discarding means "go back to the commit the parent records", never deleting files
+  const subs = new Set((await submodules(repo).catch(() => [])).map((s) => s.path))
+  const subPaths = paths.filter((p) => subs.has(p))
+  const filePaths = paths.filter((p) => !subs.has(p))
+  untracked = untracked.filter((p) => !subs.has(p))
+  if (subPaths.length) await net(repo, ['submodule', 'update', '--init', '--', ...subPaths], null)
+  paths = filePaths
   if (paths.length) await runChunked(repo, ['checkout'], paths)
   for (const p of untracked) {
     const norm = posix.normalize(p.replace(/\\/g, '/'))
@@ -1066,6 +1087,157 @@ export async function restartConflict(repo: string, path: string): Promise<void>
 /** Resolve by deleting the file (for modify/delete conflicts). */
 export async function resolveDelete(repo: string, path: string): Promise<void> {
   await run(repo, ['rm', '-q', '--', safeRel(path)])
+}
+
+// ---------------- submodules ----------------
+
+export async function hasSubmodules(repo: string): Promise<boolean> {
+  try {
+    await readFile(fsPath(repoJoin(repo, '.gitmodules')))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Top-level submodules with their state. Nested ones are opened as their own repo. */
+export async function submodules(repo: string): Promise<Submodule[]> {
+  if (!(await hasSubmodules(repo))) return []
+  const cfg = await run(repo, ['config', '-f', '.gitmodules', '-z', '--get-regexp', '^submodule\\..*\\.(path|url|branch)$'], {
+    okCodes: [0, 1]
+  })
+  const byName = new Map<string, { path?: string; url?: string; branch?: string }>()
+  for (const entry of cfg.split('\0').filter(Boolean)) {
+    const nl = entry.indexOf('\n')
+    const key = entry.slice(0, nl)
+    const value = entry.slice(nl + 1)
+    const m = /^submodule\.(.*)\.(path|url|branch)$/.exec(key)
+    if (!m) continue
+    const rec = byName.get(m[1]) ?? {}
+    rec[m[2] as 'path' | 'url' | 'branch'] = value
+    byName.set(m[1], rec)
+  }
+  const [statusOut, staged, porcelain] = await Promise.all([
+    run(repo, ['submodule', 'status'], { okCodes: [0, 1] }).catch(() => ''),
+    run(repo, ['ls-files', '-s', '-z', '--', ...[...byName.values()].map((r) => r.path).filter((p): p is string => !!p)]).catch(() => ''),
+    status(repo).catch(() => null)
+  ])
+  const recorded = new Map<string, string>()
+  for (const l of staged.split('\0').filter(Boolean)) {
+    const m = /^160000 ([0-9a-f]+) \d\t(.*)$/.exec(l)
+    if (m) recorded.set(m[2], m[1])
+  }
+  const st = new Map<string, { flag: string; sha: string; describe: string | null }>()
+  for (const l of statusOut.split('\n').filter(Boolean)) {
+    const m = /^([ +\-U])([0-9a-f]{7,64}) (.+?)(?: \((.*)\))?$/.exec(l)
+    if (m) st.set(m[3], { flag: m[1], sha: m[2], describe: m[4] ?? null })
+  }
+  const changes = new Map((porcelain?.files ?? []).filter((f) => f.submodule).map((f) => [f.path, f.submodule!]))
+  const out: Submodule[] = []
+  for (const [name, r] of byName) {
+    if (!r.path) continue
+    const s = st.get(r.path)
+    const ch = changes.get(r.path)
+    const state: Submodule['state'] = !s
+      ? 'uninitialized'
+      : s.flag === '-'
+        ? 'uninitialized'
+        : s.flag === 'U'
+          ? 'conflict'
+          : s.flag === '+'
+            ? 'moved'
+            : 'ok'
+    out.push({
+      name,
+      path: r.path,
+      url: r.url ?? '',
+      branch: r.branch ?? null,
+      recorded: recorded.get(r.path) ?? null,
+      current: s && s.flag !== '-' ? s.sha : null,
+      describe: s?.describe ?? null,
+      state,
+      modified: !!ch?.modified,
+      untracked: !!ch?.untracked
+    })
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+/** Initialize and/or update submodules (all initialized ones when paths is empty). */
+export async function submoduleUpdate(repo: string, paths: string[] = [], init = true): Promise<void> {
+  if (!(await hasSubmodules(repo))) return
+  const args = ['submodule', 'update', '--recursive', ...(init ? ['--init'] : []), '--progress']
+  await net(repo, paths.length ? [...args, '--', ...paths] : args, null, { progressKey: repo })
+}
+
+/** After checkout/pull/etc: bring already-initialized submodules to the recorded commits. */
+export async function syncSubmodulesAfterChange(repo: string): Promise<void> {
+  if (!(await hasSubmodules(repo))) return
+  const subs = await submodules(repo)
+  const stale = subs.filter((s) => s.state === 'moved' && !s.modified).map((s) => s.path)
+  if (stale.length) await submoduleUpdate(repo, stale, false)
+}
+
+async function treeEntry(repo: string, rev: string, path: string): Promise<string | null> {
+  const out = await run(repo, ['ls-tree', '-z', rev, '--', path], { okCodes: [0, 128] }).catch(() => '')
+  const m = /^160000 commit ([0-9a-f]+)\t/.exec(out)
+  return m ? m[1] : null
+}
+
+/** What a submodule change means, as commits instead of a one-line text diff. */
+export async function submoduleDiff(
+  repo: string,
+  req: { path: string; staged?: boolean; commit?: string }
+): Promise<SubmoduleDiff> {
+  const path = req.path
+  const subDir = repoJoin(repo, path)
+  let from: string | null = null
+  let to: string | null = null
+  let initialized = true
+  let modified = false
+  let untracked = false
+  if (req.commit) {
+    const parents = (await run(repo, ['rev-list', '--parents', '-n1', req.commit])).trim().split(' ')
+    from = parents[1] ? await treeEntry(repo, parents[1], path) : null
+    to = await treeEntry(repo, req.commit, path)
+  } else {
+    const head = (await hasHead(repo)) ? await treeEntry(repo, 'HEAD', path) : null
+    const idx = (await run(repo, ['ls-files', '-s', '--', path]).catch(() => '')).match(/^160000 ([0-9a-f]+)/)?.[1] ?? null
+    if (req.staged) {
+      from = head
+      to = idx
+    } else {
+      from = idx
+      to = await run(subDir, ['rev-parse', 'HEAD']).then(
+        (s) => s.trim(),
+        () => {
+          initialized = false
+          return null
+        }
+      )
+      const st = (await status(repo)).files.find((f) => f.path === path)?.submodule
+      modified = !!st?.modified
+      untracked = !!st?.untracked
+    }
+  }
+  const empty = { path, from, to, added: [], removed: [], unknown: false, modified, untracked, initialized }
+  if (!from || !to || from === to) return empty
+  const log = async (range: string) => {
+    const out = await run(subDir, ['log', '--format=%H%x1f%s%x1f%an%x1f%at', '-n', '200', range])
+    return out
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => {
+        const [hash, subject, author, at] = l.split('\x1f')
+        return { hash, subject, author, date: Number(at) * 1000 }
+      })
+  }
+  try {
+    const [added, removed] = await Promise.all([log(`${from}..${to}`), log(`${to}..${from}`)])
+    return { ...empty, added, removed }
+  } catch {
+    return { ...empty, unknown: true }
+  }
 }
 
 /** Tracked files (for the global search). */

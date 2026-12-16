@@ -26,6 +26,50 @@ export interface FileChange {
   unstaged: boolean
   untracked: boolean
   conflicted: boolean
+  /** set when the path is a submodule (sub repo) */
+  submodule?: SubmoduleChange
+}
+
+/** What changed in a submodule, from `git status` */
+export interface SubmoduleChange {
+  /** checked-out commit differs from the one the parent records */
+  commit: boolean
+  /** files inside it are modified */
+  modified: boolean
+  /** untracked files inside it */
+  untracked: boolean
+}
+
+export interface Submodule {
+  name: string
+  path: string
+  url: string
+  branch: string | null
+  /** commit the parent repo records (index) */
+  recorded: string | null
+  /** commit checked out in the submodule (null when not initialized) */
+  current: string | null
+  /** short describe of the checked-out commit, e.g. "v1.2-3-gabc" or branch */
+  describe: string | null
+  state: 'ok' | 'uninitialized' | 'moved' | 'conflict'
+  modified: boolean
+  untracked: boolean
+}
+
+export interface SubmoduleDiff {
+  path: string
+  /** before / after commits (null = didn't exist / not checked out) */
+  from: string | null
+  to: string | null
+  /** commits in to but not from (newest first) */
+  added: { hash: string; subject: string; author: string; date: number }[]
+  /** commits in from but not to: moved backwards or to another branch */
+  removed: { hash: string; subject: string; author: string; date: number }[]
+  /** the commits aren't available in the submodule (not fetched / not initialized) */
+  unknown: boolean
+  modified: boolean
+  untracked: boolean
+  initialized: boolean
 }
 
 export type RepoOperation = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null
@@ -162,6 +206,8 @@ export interface Prefs {
   editor: string
   /** check GitHub for new versions */
   autoUpdate: boolean
+  /** update submodules after checkout, pull, merge and reset */
+  submodules: 'auto' | 'off'
   /** Electron zoom level: 0 = 100%, each step is about 20% */
   zoom: number
 }
