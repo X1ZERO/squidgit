@@ -6,6 +6,7 @@ import { TitleBar } from './components/TitleBar'
 import { Settings } from './components/Settings'
 import { api } from './lib/repo'
 import { errorText, useUi } from './lib/ui'
+import type { ThemePref } from '@shared/types'
 import { applyTheme, useTheme } from './lib/theme'
 
 export interface Tab {
@@ -45,8 +46,9 @@ export function App() {
     return () => window.removeEventListener('squidgit:open-settings', open)
   }, [])
 
-  const toggleTheme = async () => {
-    const next = await api.setPrefs({ theme: theme === 'dark' ? 'light' : 'dark' })
+  const setTheme = async (t: ThemePref) => {
+    applyTheme(t)
+    const next = await api.setPrefs({ theme: t })
     applyTheme(next.theme)
   }
   const tabsRef = useRef(tabs)
@@ -173,7 +175,7 @@ export function App() {
         active={active}
         theme={theme}
         onSettings={() => setSettingsOpen(true)}
-        onToggleTheme={toggleTheme}
+        onTheme={setTheme}
         onActivate={setActive}
         onClose={closeTab}
         onNew={addHomeTab}

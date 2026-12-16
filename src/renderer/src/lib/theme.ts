@@ -1,30 +1,48 @@
 import { useEffect, useState } from 'react'
 import type { ThemePref } from '@shared/types'
 
+export type ThemeName = 'light' | 'dark' | 'dark-plain'
+
+export const THEMES: { id: ThemeName; label: string }[] = [
+  { id: 'light', label: 'Pastel light' },
+  { id: 'dark', label: 'Pastel dark' },
+  { id: 'dark-plain', label: 'Dark' }
+]
+
 let current: ThemePref = 'light'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
-function resolve(pref: ThemePref): 'light' | 'dark' {
+function resolve(pref: ThemePref): ThemeName {
   return pref === 'system' ? (media.matches ? 'dark' : 'light') : pref
 }
 
-/** Apply the pastel light or dark theme to the whole window. */
+/** Apply a theme to the whole window. Both dark themes share data-theme="dark";
+ *  the plain one adds data-palette="plain" on top. */
 export function applyTheme(pref: ThemePref) {
   current = pref
   const t = resolve(pref)
-  document.documentElement.dataset.theme = t
+  const root = document.documentElement
+  root.dataset.theme = t === 'light' ? 'light' : 'dark'
+  if (t === 'dark-plain') root.dataset.palette = 'plain'
+  else delete root.dataset.palette
   window.dispatchEvent(new CustomEvent('squidgit:theme', { detail: t }))
 }
 
 media.addEventListener('change', () => current === 'system' && applyTheme('system'))
 
 export const isDark = () => document.documentElement.dataset.theme === 'dark'
+export const currentThemePref = () => current
 
-/** Current resolved theme; re-renders the caller when it changes (graph and blame colours). */
-export function useTheme(): string {
-  const [t, setT] = useState(document.documentElement.dataset.theme ?? 'light')
+function resolvedNow(): ThemeName {
+  const r = document.documentElement
+  return r.dataset.theme !== 'dark' ? 'light' : r.dataset.palette === 'plain' ? 'dark-plain' : 'dark'
+}
+
+/** Current theme; re-renders the caller when it changes (graph and blame colours). */
+export function useTheme(): ThemeName {
+  const [t, setT] = useState<ThemeName>(resolvedNow)
   useEffect(() => {
-    const on = (e: Event) => setT((e as CustomEvent<string>).detail)
+    const on = (e: Event) => setT((e as CustomEvent<ThemeName>).detail)
     window.addEventListener('squidgit:theme', on)
     return () => window.removeEventListener('squidgit:theme', on)
   }, [])

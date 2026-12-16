@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Home as HomeIcon, Moon, Plus, Settings as Gear, Sun, X } from 'lucide-react'
+import type { ThemePref } from '@shared/types'
+import { THEMES, currentThemePref, type ThemeName } from '../lib/theme'
 import type { Tab } from '../App'
 import { api } from '../lib/repo'
 import { useUi } from '../lib/ui'
@@ -11,14 +13,14 @@ import { GlobalSearch } from './GlobalSearch'
 interface Props {
   tabs: Tab[]
   active: number
-  theme: string
+  theme: ThemeName
   onActivate: (i: number) => void
   onClose: (i: number) => void
   onNew: () => void
   onReorder: (from: number, to: number) => void
   onCloseOthers: (i: number) => void
   onSettings: () => void
-  onToggleTheme: () => void
+  onTheme: (t: ThemePref) => void
 }
 
 /** Top bar: logo, repo tabs, global search, settings and the light/dark switch. */
@@ -110,11 +112,18 @@ export function TitleBar(p: Props) {
       </button>
       <button
         className="tb-icon"
-        title={p.theme === 'dark' ? 'Switch to pastel light' : 'Switch to pastel dark'}
-        aria-label="Toggle dark mode"
-        onClick={p.onToggleTheme}
+        title={`Theme: ${THEMES.find((t) => t.id === p.theme)?.label} (click to choose)`}
+        aria-label="Choose theme"
+        onClick={(e) => {
+          const cur = currentThemePref()
+          ui.menu(e, [
+            ...THEMES.map((t) => ({ label: `${cur === t.id ? '✓ ' : '\u2003 '}${t.label}`, onClick: () => p.onTheme(t.id) })),
+            { separator: true },
+            { label: `${cur === 'system' ? '✓ ' : '\u2003 '}Match my system`, onClick: () => p.onTheme('system') }
+          ])
+        }}
       >
-        {p.theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+        {p.theme === 'light' ? <Sun size={17} /> : <Moon size={17} className={p.theme === 'dark' ? 'moon-pastel' : ''} />}
       </button>
     </div>
   )

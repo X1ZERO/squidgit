@@ -17,7 +17,9 @@ First official release. 🦑
 - **Auto-stash** on branch switch, **worktrees**, **WSL2 repos** on Windows.
 - **Detective mode:** file history, blame, and searching for when text was added or removed.
 - **Project files** browser for the working copy and any commit.
-- Repo tabs, workspaces, global search (Ctrl/⌘ K), pastel light and dark themes, zoom (Ctrl/⌘ + / −).
+- Repo tabs, workspaces, global search (Ctrl/⌘ K).
+- **Three themes:** Pastel light, Pastel dark and Dark (neutral charcoal), or match your system. Pick one from the moon/sun button in the title bar or in Settings.
+- **Zoom** with Ctrl + / − / 0 (⌘ on macOS). It works with any keyboard layout, including Thai, and the level is remembered.
 
 ### New in this release
 - **Automatic updates** from GitHub Releases (Settings → About). On Windows updates download in the background, then "Restart to update". macOS builds without an Apple signature show a download link instead.

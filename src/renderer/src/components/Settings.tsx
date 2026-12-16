@@ -231,6 +231,7 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
               <select value={prefs.theme} onChange={(e) => updatePrefs({ theme: e.target.value as Prefs['theme'] })}>
                 <option value="light">Pastel light</option>
                 <option value="dark">Pastel dark</option>
+                <option value="dark-plain">Dark</option>
                 <option value="system">Match my system</option>
               </select>
             </label>

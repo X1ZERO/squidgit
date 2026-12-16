@@ -52,7 +52,7 @@ interface Ui {
   ask(opts: AskOptions): Promise<Values | null>
   confirm(title: string, message?: ReactNode, okLabel?: string, danger?: boolean): Promise<boolean>
   toast(text: string, kind?: 'info' | 'error'): void
-  menu(e: { clientX: number; clientY: number; preventDefault(): void }, items: MenuItem[]): void
+  menu(e: { clientX: number; clientY: number; preventDefault(): void; stopPropagation?(): void }, items: MenuItem[]): void
 }
 
 const UiContext = createContext<Ui | null>(null)
@@ -80,6 +80,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, [])
   const showMenu = useCallback<Ui['menu']>((e, items) => {
     e.preventDefault()
+    // the click that opens a menu must not reach the "click anywhere closes menus" listener
+    e.stopPropagation?.()
     setMenu({ x: e.clientX, y: e.clientY, items })
   }, [])
 

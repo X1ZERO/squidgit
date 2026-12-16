@@ -3346,3 +3346,38 @@ pre, code, .code, .diff-code, .code-table, .dl-code, .preview, .pv-line, .pv-tex
 .about-update.ready, .about-update.available { box-shadow: inset 3px 0 0 var(--accent); }
 .about-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .about-btns button { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- "Dark" theme: neutral charcoal, same purple accent (pastel dark stays the default dark) ---- */
+:root[data-theme='dark'][data-palette='plain'] {
+  --bg: #17181b;
+  --bg0: #101113;
+  --bg2: #1e1f23;
+  --bg3: #26272c;
+  --bg4: #303137;
+  --line: #2e3035;
+  --text: #e8e8ec;
+  --muted: #9b9ca6;
+  --accent: #7c62e6;
+  --accent-hover: #8b74ee;
+  --accent-dim: rgba(140, 118, 240, 0.18);
+  --accent-text: #b9a8ff;
+  --on-accent: #ffffff;
+  --sel-bg: rgba(140, 118, 240, 0.26);
+  --hover: rgba(255, 255, 255, 0.045);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.45);
+  --wave1: #222328;
+  --wave2: #2b2c33;
+  --glow: radial-gradient(1200px 500px at 85% -10%, rgba(124, 98, 230, 0.12), transparent 60%);
+  --warn-bg: #2b2516;
+  --warn-line: #4a3f22;
+  --info-bg: #19222e;
+  --info-line: #2a3a50;
+  --add-bg: rgba(110, 210, 160, 0.11);
+  --del-bg: rgba(255, 120, 140, 0.11);
+}
+:root[data-theme='dark'][data-palette='plain'] .activity {
+  background: linear-gradient(90deg, rgba(140, 118, 240, 0.14), rgba(140, 118, 240, 0) 75%), #1e1f23;
+}
+.moon-pastel { color: var(--accent-text); }

@@ -80,7 +80,7 @@ export function forgetRecent(path: string) {
 export function prefs(): Prefs {
   const p = load().prefs
   return {
-    theme: p.theme ?? 'light',
+    theme: (['light', 'dark', 'dark-plain', 'system'] as const).includes(p.theme as never) ? p.theme! : 'light',
     authorPhotos: p.authorPhotos ?? true,
     autoStash: p.autoStash ?? 'carry',
     cloneDir: p.cloneDir || join(app.getPath('home'), 'Projects'),

@@ -145,7 +145,8 @@ export interface RepoAccount {
 
 export type AutoStashMode = 'carry' | 'keep' | 'off'
 
-export type ThemePref = 'light' | 'dark' | 'system'
+/** 'dark' = pastel dark (purple), 'dark-plain' = neutral dark */
+export type ThemePref = 'light' | 'dark' | 'dark-plain' | 'system'
 
 export interface Prefs {
   /** pastel light, pastel dark, or follow the OS */

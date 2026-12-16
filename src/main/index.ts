@@ -14,6 +14,7 @@ import type { RepoInfo, RepoSummary } from '../shared/types'
 import * as updater from './updater.ts'
 import { repoUrl } from '../shared/release.ts'
 import os from 'node:os'
+import { zoomAction, zoomPercent, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from '../shared/zoomKeys.ts'
 import { isWslPath, normalizeWslPath, parseWslPath, toUnc } from '../shared/wsl.ts'
 
 // Apps launched from Finder get a minimal PATH; make Homebrew / MacPorts git visible.
@@ -420,34 +421,37 @@ function createWindow() {
       sandbox: true
     }
   })
-  // Zoom: Ctrl/Cmd + '+' / '-' / '0' on every platform (Windows has no menu to carry them).
+  // Zoom: Ctrl/Cmd + '+' / '-' / '0' on every platform and keyboard layout.
   const wc = win.webContents
-  const applyZoom = (level: number) => {
-    const z = Math.max(-3, Math.min(4, Math.round(level * 2) / 2))
-    wc.setZoomLevel(z)
-    settings.setPrefs({ zoom: z })
-    wc.send('zoom-changed', Math.round(Math.pow(1.2, z) * 100))
-  }
   wc.on('did-finish-load', () => wc.setZoomLevel(settings.prefs().zoom))
   wc.on('before-input-event', (e, input) => {
-    if (input.type !== 'keyDown' || input.alt) return
-    if (!(process.platform === 'darwin' ? input.meta : input.control)) return
-    const k = input.key
-    if (k === '+' || k === '=' || input.code === 'NumpadAdd') applyZoom(wc.getZoomLevel() + 0.5)
-    else if (k === '-' || k === '_' || input.code === 'NumpadSubtract') applyZoom(wc.getZoomLevel() - 0.5)
-    else if (k === '0' || input.code === 'Numpad0') applyZoom(0)
-    else return
+    const act = zoomAction(input, process.platform)
+    if (!act) return
     e.preventDefault()
+    zoom(wc, act)
   })
   // trackpad pinch / Ctrl+wheel
   wc.setVisualZoomLevelLimits(1, 1)
-  wc.on('zoom-changed', (_e, dir) => applyZoom(wc.getZoomLevel() + (dir === 'in' ? 0.5 : -0.5)))
+  wc.on('zoom-changed', (_e, dir) => zoom(wc, dir === 'in' ? 'in' : 'out'))
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+function zoom(wc: Electron.WebContents, act: 'in' | 'out' | 'reset') {
+  const cur = wc.getZoomLevel()
+  const target = act === 'reset' ? 0 : cur + (act === 'in' ? ZOOM_STEP : -ZOOM_STEP)
+  const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(target * 2) / 2))
+  wc.setZoomLevel(z)
+  settings.setPrefs({ zoom: z })
+  wc.send('zoom-changed', zoomPercent(z))
+}
+const zoomFocused = (act: 'in' | 'out' | 'reset') => {
+  const w = BrowserWindow.getFocusedWindow()
+  if (w) zoom(w.webContents, act)
 }
 
 if (process.platform === 'win32') app.setAppUserModelId('dev.mez.squidgit')
@@ -465,7 +469,14 @@ app.whenReady().then(() => {
         { role: 'editMenu' },
         {
           label: 'View',
-          submenu: [{ role: 'toggleDevTools' }, { type: 'separator' },  { role: 'togglefullscreen' }]
+          submenu: [
+            { label: 'Actual Size', accelerator: 'Cmd+0', click: () => zoomFocused('reset') },
+            { label: 'Zoom In', accelerator: 'Cmd+Plus', click: () => zoomFocused('in') },
+            { label: 'Zoom Out', accelerator: 'Cmd+-', click: () => zoomFocused('out') },
+            { type: 'separator' },
+            { role: 'togglefullscreen' },
+            { role: 'toggleDevTools' }
+          ]
         },
         { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }
       ])
