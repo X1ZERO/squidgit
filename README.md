@@ -59,7 +59,7 @@ Download the latest version from **[Releases](https://github.com/X1ZERO/squidgit
   ```bash
   xattr -cr /Applications/Squidgit.app
   ```
-- **Coming from 1.x:** uninstall the old version, install 2.0, and add your access tokens again in Settings → Accounts. Recent repos, workspaces, tabs and preferences carry over.
+- **Coming from 1.x:** 1.x updates itself to 2.0 like any other update (on Windows, 2.0 then removes the old 1.x files). Recent repos, workspaces, tabs and preferences carry over; add your access tokens again in Settings → Accounts.
 
 **Updates:** Squidgit checks GitHub for new versions a few seconds after it starts, then every few hours (Settings → About). The update downloads in the background, is checked against the project's signing key, and a **Restart to update** button appears in the title bar. On macOS, if Squidgit can't replace itself (for example when run from the disk image), you get a link to download the new version instead.
 
