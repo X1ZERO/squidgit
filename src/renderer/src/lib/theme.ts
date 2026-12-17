@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ThemePref } from '@shared/types'
+import { paletteVars, type Palette } from '@shared/palette'
 
 export type ThemeName = 'light' | 'dark' | 'dark-plain'
 
@@ -26,6 +27,17 @@ export function applyTheme(pref: ThemePref) {
   if (t === 'dark-plain') root.dataset.palette = 'plain'
   else delete root.dataset.palette
   window.dispatchEvent(new CustomEvent('squidgit:theme', { detail: t }))
+}
+
+let paletteKeys: string[] = []
+
+/** Apply custom colours on top of the theme (empty palette = the theme's own colours). */
+export function applyPalette(p: Palette) {
+  const style = document.documentElement.style
+  for (const k of paletteKeys) style.removeProperty(k)
+  const vars = paletteVars(p)
+  for (const [k, v] of Object.entries(vars)) style.setProperty(k, v)
+  paletteKeys = Object.keys(vars)
 }
 
 media.addEventListener('change', () => current === 'system' && applyTheme('system'))

@@ -1,3 +1,5 @@
+import type { Palette } from './palette'
+
 export interface Commit {
   hash: string
   parents: string[]
@@ -210,6 +212,8 @@ export interface Prefs {
   submodules: 'auto' | 'off'
   /** Electron zoom level: 0 = 100%, each step is about 20% */
   zoom: number
+  /** custom colours on top of the theme; empty = the theme's own */
+  palette: Palette
 }
 
 export interface Worktree {

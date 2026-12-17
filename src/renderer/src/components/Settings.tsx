@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { Account, AccountInput, Prefs, ProviderKind } from '@shared/types'
 import { api } from '../lib/repo'
 import { errorText, useEscapeToClose, useUi } from '../lib/ui'
-import { applyTheme } from '../lib/theme'
+import { applyPalette, applyTheme } from '../lib/theme'
+import { isHex, PRESETS, type Palette } from '@shared/palette'
 import { AboutPanel } from './Update'
 import { resetAuthorPhotos } from '../lib/authors'
 
@@ -52,6 +53,7 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
     const next = await api.setPrefs(p)
     setPrefs(next)
     if (p.theme) applyTheme(next.theme)
+    if (p.palette) applyPalette(next.palette)
     if (p.authorPhotos !== undefined) resetAuthorPhotos()
   }
 
@@ -237,6 +239,7 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
                 <option value="system">Match my system</option>
               </select>
             </label>
+            <ColorsField palette={prefs.palette} onChange={(palette) => updatePrefs({ palette })} />
             <label className="field">
               <span>Submodules</span>
               <select value={prefs.submodules} onChange={(e) => updatePrefs({ submodules: e.target.value as Prefs['submodules'] })}>
@@ -294,6 +297,84 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+const COLOR_FIELDS: { key: keyof Palette; label: string }[] = [
+  { key: 'accent', label: 'Accent' },
+  { key: 'bg', label: 'Background' },
+  { key: 'panel', label: 'Panels' },
+  { key: 'text', label: 'Text' }
+]
+
+/** Presets plus four colour pickers; unset colours keep the theme's own. */
+function ColorsField({ palette, onChange }: { palette: Palette; onChange: (p: Palette) => void }) {
+  const [draft, setDraft] = useState<Palette>(palette)
+  useEffect(() => setDraft(palette), [palette])
+  // the native picker fires on every drag step: show it live, save when the picker settles
+  const preview = (p: Palette) => {
+    setDraft(p)
+    applyPalette(p)
+  }
+  const same = (a: Palette, b: Palette) => JSON.stringify(a) === JSON.stringify(b)
+  const preset = PRESETS.find((x) => same(x.palette, palette))
+  const themeColor = (key: keyof Palette) => {
+    const css = { accent: '--accent', bg: '--bg', panel: '--bg2', text: '--text' }[key]
+    const v = getComputedStyle(document.documentElement).getPropertyValue(css).trim()
+    return isHex(v) ? v : '#888888'
+  }
+  return (
+    <div className="field colors-field">
+      <span>Colors</span>
+      <div className="color-presets">
+        {PRESETS.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            className={`color-preset ${preset?.id === x.id ? 'on' : ''}`}
+            onClick={() => onChange(x.palette)}
+            title={x.label}
+          >
+            <span className="swatch" style={{ background: x.palette.accent ?? 'var(--accent)' }} />
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <div className="color-pickers">
+        {COLOR_FIELDS.map((f) => (
+          <label key={f.key} className={`color-pick ${draft[f.key] ? 'set' : ''}`}>
+            <input
+              type="color"
+              value={draft[f.key] ?? themeColor(f.key)}
+              onInput={(e) => preview({ ...draft, [f.key]: (e.target as HTMLInputElement).value })}
+              onChange={(e) => onChange({ ...draft, [f.key]: e.target.value })}
+            />
+            <span>{f.label}</span>
+            {draft[f.key] && (
+              <button
+                type="button"
+                className="color-clear"
+                title={`Use the theme's ${f.label.toLowerCase()}`}
+                aria-label={`Reset ${f.label}`}
+                onClick={(e) => {
+                  e.preventDefault()
+                  const { [f.key]: _gone, ...rest } = draft
+                  onChange(rest)
+                }}
+              >
+                ×
+              </button>
+            )}
+          </label>
+        ))}
+        {Object.keys(draft).length > 0 && (
+          <button type="button" className="small" onClick={() => onChange({})}>
+            Reset all
+          </button>
+        )}
+      </div>
+      <small className="muted">Pick a preset or your own colours. They work on top of the theme above; × goes back to the theme's colour.</small>
     </div>
   )
 }

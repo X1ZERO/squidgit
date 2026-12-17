@@ -7,7 +7,7 @@ import { Settings } from './components/Settings'
 import { api } from './lib/repo'
 import { errorText, useUi } from './lib/ui'
 import type { ThemePref } from '@shared/types'
-import { applyTheme, useTheme } from './lib/theme'
+import { applyPalette, applyTheme, useTheme } from './lib/theme'
 
 export interface Tab {
   id: number
@@ -40,7 +40,10 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    api.prefs().then((p) => applyTheme(p.theme))
+    api.prefs().then((p) => {
+      applyTheme(p.theme)
+      applyPalette(p.palette)
+    })
     const open = () => setSettingsOpen(true)
     window.addEventListener('squidgit:open-settings', open)
     return () => window.removeEventListener('squidgit:open-settings', open)

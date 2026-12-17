@@ -3,6 +3,8 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { Account, AccountInput, Prefs, Workspace } from '../shared/types'
+import { sanitizePalette } from '../shared/palette.ts'
+
 
 interface StoredAccount extends Omit<Account, 'hasToken'> {
   token: string // base64, encrypted with the OS keychain when available
@@ -88,7 +90,8 @@ export function prefs(): Prefs {
     editor: typeof p.editor === 'string' ? p.editor : '',
     autoUpdate: p.autoUpdate ?? true,
     submodules: p.submodules === 'off' ? 'off' : 'auto',
-    zoom: typeof p.zoom === 'number' ? Math.max(-3, Math.min(4, p.zoom)) : 0
+    zoom: typeof p.zoom === 'number' ? Math.max(-3, Math.min(4, p.zoom)) : 0,
+    palette: sanitizePalette(p.palette)
   }
 }
 
