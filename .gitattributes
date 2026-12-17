@@ -1,0 +1,2 @@
+# Keep every text file LF in the repo and on disk, whatever the editor saves.
+* text=auto eol=lf
