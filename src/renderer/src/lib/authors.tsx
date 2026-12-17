@@ -103,7 +103,8 @@ export function AuthorAvatar({
         height: size,
         fontSize: Math.max(8, Math.round(size * 0.42)),
         background: photo ? undefined : color,
-        boxShadow: ring ? `0 0 0 2px var(--bg2), 0 0 0 ${size > 26 ? 4 : 3.5}px ${ring}` : undefined
+        // gap + coloured ring, thinner on the small graph-node avatars
+        boxShadow: ring ? (size <= 16 ? `0 0 0 1.5px var(--bg2), 0 0 0 3px ${ring}` : `0 0 0 2px var(--bg2), 0 0 0 ${size > 26 ? 4 : 3.5}px ${ring}`) : undefined
       }}
     >
       {photo ? <img src={photo} alt="" draggable={false} /> : initials(name)}

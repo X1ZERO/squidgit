@@ -12,7 +12,11 @@ import type { Selection } from './RepoView'
 
 const ROW_H = 30
 const LANE_W = 22
-const AV = 20 // author avatar on each commit node
+/** left inset of the graph, so the first lane's avatar ring isn't cut by the column edge */
+const PAD = 6
+const AV = 16 // author avatar on each commit node
+/** x of a lane's centre */
+const laneX = (i: number) => PAD + LANE_W / 2 + i * LANE_W
 const OVERSCAN = 12
 
 interface Props {
@@ -150,11 +154,11 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
   const { rows, maxWidth } = useMemo(() => layoutGraph(data.commits), [data.commits])
   const hasWip = data.status.files.length > 0
   const headIndex = data.status.head ? data.commits.findIndex((c) => c.hash === data.status.head) : -1
-  const fitW = Math.max(2, Math.min(maxWidth, 8)) * LANE_W + 6
+  const fitW = Math.max(2, Math.min(maxWidth, 8)) * LANE_W + PAD + 6
   const graphW = cols.graph ?? fitW
-  const fullW = Math.max(2, maxWidth) * LANE_W + 6
+  const fullW = Math.max(2, maxWidth) * LANE_W + PAD + 6
   const clipped = fullW > graphW
-  const lanesShown = Math.floor((graphW - 6) / LANE_W)
+  const lanesShown = Math.floor((graphW - PAD - 6) / LANE_W)
   const colStyle = { '--c-author': `${cols.author}px`, '--c-date': `${cols.date}px`, '--c-sha': `${cols.sha}px` } as React.CSSProperties
 
   const filtered = useMemo(() => {
@@ -286,7 +290,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
           <div className="gcell" style={{ width: graphW }}>
           <svg width={fullW} height={ROW_H} className="gsvg">
             <circle
-              cx={LANE_W / 2 + col * LANE_W}
+              cx={laneX(col)}
               cy={ROW_H / 2}
               r={5}
               fill="none"
@@ -340,7 +344,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
         <div className={`gcell ${clipped ? 'clipped' : ''}`} style={{ width: graphW }}>
           <GraphCell row={row} width={fullW} merge={c.parents.length > 1} head={c.hash === data.status.head} theme={theme} />
           {c.parents.length < 2 && row.col < lanesShown && (
-            <span className="gnode" style={{ left: LANE_W / 2 + row.col * LANE_W - AV / 2 }}>
+            <span className="gnode" style={{ left: laneX(row.col) - AV / 2, top: (ROW_H - AV) / 2 }}>
               <AuthorAvatar name={c.author} email={c.email} size={AV} ring={laneColor(row.col)} />
             </span>
           )}
@@ -493,7 +497,7 @@ export function CommitGraph({ repo, data, actions, selection, onSelect, canLoadM
 
 const GraphCell = memo(function GraphCell(props: { row: GraphRow; width: number; merge: boolean; head: boolean; theme: string }) {
   const { row } = props
-  const x = (i: number) => LANE_W / 2 + i * LANE_W
+  const x = laneX
   const mid = ROW_H / 2
   const xc = x(row.col)
   const paths: ReactElement[] = []
