@@ -1,8 +1,8 @@
 # Squidgit
 
-<img src="build/icon.png" width="96" alt="Squidgit app icon: a cute squid peeking over a code window">
+<img src="src-tauri/icons/icon.png" width="96" alt="Squidgit app icon: a cute squid peeking over a code window">
 
-A small, free Git GUI in the spirit of GitKraken. Built with Electron, React and TypeScript, it calls your installed `git` directly.
+A small, free Git GUI in the spirit of GitKraken. Built with [Tauri 2](https://tauri.app) (a Rust backend), React and TypeScript, it calls your installed `git` directly.
 
 ## Features
 
@@ -38,60 +38,52 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) 20 or newer
+- [Node.js](https://nodejs.org) 22 or newer
+- [Rust](https://rustup.rs) (stable)
 - Git 2.30 or newer on your PATH
+- Linux only (for development): `sudo apt install build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev librsvg2-dev`
 
 ## Run it
 
 ```bash
 npm install
-npm run dev        # starts the app with hot reload
+npm run dev        # starts the app with hot reload for the UI
 ```
 
 ## Install
 
 Download the latest version from **[Releases](https://github.com/X1ZERO/squidgit/releases/latest)**.
 
-- **Windows:** run `Squidgit-x.y.z-win-x64.exe`. It installs for your user only (no admin rights needed) and adds a Start menu entry. If SmartScreen warns you (the app isn't code-signed yet), click **More info**, then **Run anyway**.
-- **macOS:** open `Squidgit-x.y.z-mac-arm64.dmg` (Apple Silicon) or `-mac-x64.dmg` (Intel) and drag Squidgit to Applications. Until the app is signed by Apple, macOS may say it "is damaged" or "can't be opened". Run this once in Terminal:
+- **Windows:** run `Squidgit_x.y.z_x64-setup.exe`. It installs for your user only (no admin rights needed) and adds a Start menu entry. If SmartScreen warns you (the app isn't code-signed yet), click **More info**, then **Run anyway**.
+- **macOS:** open `Squidgit_x.y.z_aarch64.dmg` (Apple Silicon) or `Squidgit_x.y.z_x64.dmg` (Intel) and drag Squidgit to Applications. Until the app is signed by Apple, macOS may say it "is damaged" or "can't be opened". Run this once in Terminal:
   ```bash
   xattr -cr /Applications/Squidgit.app
   ```
+- **Coming from 1.x:** uninstall the old version, install 2.0, and add your access tokens again in Settings → Accounts. Recent repos, workspaces, tabs and preferences carry over.
 
-**Updates:** Squidgit checks GitHub for new versions a few seconds after it starts, then every few hours (Settings → About). On Windows the update downloads in the background and a **Restart to update** button appears in the title bar. On macOS (until it's signed) you get a link to download the new version.
+**Updates:** Squidgit checks GitHub for new versions a few seconds after it starts, then every few hours (Settings → About). The update downloads in the background, is checked against the project's signing key, and a **Restart to update** button appears in the title bar. On macOS, if Squidgit can't replace itself (for example when run from the disk image), you get a link to download the new version instead.
 
 **Found a bug?** Settings → About → **Report a problem** opens a GitHub issue with your version and OS filled in.
 
 ## Releasing a new version (maintainers)
 
-1. Update `version` in `package.json` and add a section for it at the top of `CHANGELOG.md`.
-2. Commit, then tag and push:
+1. Set the new `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`, and add a section for it at the top of `CHANGELOG.md`.
+2. Commit, push, and when the push has succeeded, tag and push the tag:
    ```bash
-   git tag v1.0.1 && git push && git push --tags
+   git push && git tag v2.0.1 && git push origin v2.0.1
    ```
-3. The **Release** workflow builds the Windows installer and both macOS disk images, uploads them with the update files (`latest.yml`, `latest-mac.yml`), takes the notes from `CHANGELOG.md`, and publishes the release. Installed apps pick it up automatically.
+3. The **Release** workflow runs every test (including the app tests), builds the Windows installer and both macOS disk images with their signed update bundles, writes `latest.json`, takes the notes from `CHANGELOG.md`, and publishes the release. Installed apps pick it up automatically.
 
-The tag must match `package.json`, or the workflow stops. Running the workflow by hand (Actions → Release → Run workflow) only builds the installers as downloadable artifacts.
+The tag must match `src-tauri/tauri.conf.json`, or the workflow stops. Running the workflow by hand (Actions → Release → Run workflow) only tests and builds the installers as downloadable artifacts.
 
-### Code signing (optional, recommended)
-
-Without signing, the builds work but show the warnings above. Add these repository secrets (Settings → Secrets and variables → Actions) and the workflow signs automatically:
-
-| Platform | Secrets | Where from |
-| --- | --- | --- |
-| macOS | `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD` | "Developer ID Application" certificate exported as .p12, then base64 (`base64 -i cert.p12`) |
-| macOS notarization | `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` | your Apple ID, an [app-specific password](https://account.apple.com), and your team ID |
-| Windows | `WIN_CERT_PFX_BASE64`, `WIN_CERT_PASSWORD` | a code-signing certificate as .pfx, then base64 |
-
-Signed macOS builds also update themselves in place, like Windows.
+The workflow needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`: the updater key, whose public half is in `src-tauri/tauri.conf.json`. Installed apps accept only updates signed with it, so keep a backup. Apple and Windows code signing are not set up yet.
 
 ## Build an installer yourself
 
 Build each platform on that platform:
 
 ```bash
-npm run dist:mac   # on a Mac     → release/Squidgit-x.y.z-arm64.dmg (+ x64)
-npm run dist:win   # on Windows   → release/Squidgit-x.y.z-win-x64.exe
+npm run build      # → src-tauri/target/release/bundle/ (dmg on macOS, nsis on Windows)
 ```
 
 The builds are unsigned. On macOS, the first time you open the app, right-click it and choose **Open**, or run `xattr -cr /Applications/Squidgit.app`. On Windows, SmartScreen shows a warning: click **More info**, then **Run anyway**.
@@ -105,7 +97,7 @@ Open **⚙ Settings → Accounts → Add account**. HTTPS remotes use the token;
 | GitHub | classic token with `repo` scope, or a fine-grained token with *Pull requests: read & write* |
 | GitLab (gitlab.com or your company's server) | token with `api` scope; set **Host** to your server, e.g. `gitlab.mycompany.co.th` |
 
-Tokens are encrypted with the OS keychain (`safeStorage`) and are used only for the PR/MR API. Push, pull and fetch keep using your normal git credentials: SSH keys, or the macOS Keychain / Git Credential Manager on Windows.
+Tokens are kept in the macOS Keychain or Windows Credential Manager (on Linux, in the settings file) and are used only for the PR/MR API. Push, pull and fetch keep using your normal git credentials: SSH keys, or the macOS Keychain / Git Credential Manager on Windows.
 
 ## WSL2 notes
 
@@ -130,17 +122,19 @@ Tokens are encrypted with the OS keychain (`safeStorage`) and are used only for 
 ## Project layout
 
 ```
-src/main/git.ts        git CLI wrapper (no shell, args passed safely)
-src/main/providers.ts  GitHub / GitLab REST APIs
-src/main/settings.ts   recent repos, accounts (encrypted), prefs
-src/main/auth.ts       per-repo credentials for git network commands
-src/main/history.ts    undo / redo (snapshots of HEAD and branches around each action)
-src/main/index.ts      Electron window + IPC
-src/shared/graph.ts    commit-graph lane layout
-src/shared/diff.ts     diff parser + hunk/line patch builder
-src/shared/wsl.ts      WSL path translation
-src/renderer/          React UI (FileHistory.tsx = detective mode)
-tests/                 node:test suite (real git in temp repos; fake-wsl.mjs emulates wsl.exe)
+src-tauri/src/git.rs        git CLI wrapper (no shell, args passed safely)
+src-tauri/src/providers.rs  GitHub / GitLab REST APIs
+src-tauri/src/settings.rs   recent repos, accounts (tokens in the OS keychain), prefs
+src-tauri/src/auth.rs       per-repo credentials for git network commands
+src-tauri/src/history.rs    undo / redo (snapshots of HEAD and branches around each action)
+src-tauri/src/api.rs        every call the UI makes (src/shared/api.ts)
+src-tauri/src/window.rs     window, zoom, macOS menu;  updater.rs: auto-update
+src-tauri/src/paths.rs      WSL path translation
+src/shared/graph.ts         commit-graph lane layout
+src/shared/diff.ts          diff parser + hunk/line patch builder
+src/renderer/               React UI (FileHistory.tsx = detective mode)
+tests/                      node:test suite (real git in temp repos, run against the Rust backend;
+                            fake-wsl.mjs emulates wsl.exe); tests/e2e: app tests over WebDriver
 ```
 
-`npm test` runs the git-layer tests. `npm run typecheck` checks types.
+`npm test` runs the git-layer and UI-logic tests (it builds the Rust test bridge first), `cd src-tauri && cargo test` the Rust unit tests, and `npm run test:e2e` the app tests (Linux and Windows; needs `cargo install tauri-driver`, plus `webkit2gtk-driver` on Linux). `npm run typecheck` checks types.

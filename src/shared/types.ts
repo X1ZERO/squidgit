@@ -210,7 +210,7 @@ export interface Prefs {
   autoUpdate: boolean
   /** update submodules after checkout, pull, merge and reset */
   submodules: 'auto' | 'off'
-  /** Electron zoom level: 0 = 100%, each step is about 20% */
+  /** zoom level: 0 = 100%, each step is about 20% (the scale 1.x used, so saved values carry over) */
   zoom: number
   /** custom colours on top of the theme; empty = the theme's own */
   palette: Palette

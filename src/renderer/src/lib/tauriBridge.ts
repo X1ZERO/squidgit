@@ -1,5 +1,5 @@
-// Under Tauri there is no preload script: this module gives the renderer the same
-// window.api / window.on* surface that src/preload/index.ts gives it under Electron.
+// Gives the UI window.api (every backend call, src/shared/api.ts) and the window.on*
+// event subscriptions, on top of Tauri's invoke and events.
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { Api } from '@shared/api'
@@ -7,7 +7,7 @@ import { zoomAction } from '@shared/zoomKeys'
 
 export const isTauri = '__TAURI_INTERNALS__' in window
 
-/** Subscribe to a backend event; returns an unsubscribe function, like the preload's. */
+/** Subscribe to a backend event; returns an unsubscribe function. */
 function on<T>(event: string, cb: (payload: T) => void): () => void {
   const stop = listen<T>(event, (e) => cb(e.payload))
   return () => void stop.then((f) => f())
@@ -31,8 +31,8 @@ if (isTauri) {
   window.onAppToast = (cb) => on('app-toast', cb)
   window.onZoom = (cb) => on('zoom-changed', cb)
 
-  // Zoom: Ctrl/Cmd + '+' / '-' / '0' on every platform and keyboard layout (Electron caught
-  // these before the page; here the page sends them to the backend, which zooms and saves).
+  // Zoom: Ctrl/Cmd + '+' / '-' / '0' on every platform and keyboard layout (the page sends
+  // them to the backend, which zooms and saves).
   const zoom = (action: 'in' | 'out' | 'reset') => void invoke('zoom', { action }).catch(() => {})
   window.addEventListener(
     'keydown',

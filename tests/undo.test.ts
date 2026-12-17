@@ -6,8 +6,8 @@ import { realpathSync } from 'node:fs'
 // real path: macOS /var -> /private/var, Windows 8.3 names like RUNNER~1
 const tmpdir = () => realpathSync.native(osTmpdir())
 import { join } from 'node:path'
-import * as git from '../src/main/git.ts'
-import * as history from '../src/main/history.ts'
+import * as git from './rust/git.ts'
+import * as history from './rust/history.ts'
 
 async function repo(): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'squidgit-undo-'))

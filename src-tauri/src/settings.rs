@@ -1,5 +1,5 @@
 //! Settings file: recent repos, accounts, preferences, workspaces and tabs
-//! (port of src/main/settings.ts). Same file and folder as the Electron app used, so
+//! — the same file and folder Squidgit 1.x (Electron) used, so
 //! everything but saved tokens carries over (see `token_of`).
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};

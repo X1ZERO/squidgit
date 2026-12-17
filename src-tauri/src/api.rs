@@ -1,6 +1,5 @@
 //! One command serves the whole `Api` interface (src/shared/api.ts): the renderer sends the
-//! method name and its positional arguments, as the Electron preload did. Port of the
-//! handlers in src/main/index.ts.
+//! method name and its positional arguments (src/renderer/src/lib/tauriBridge.ts).
 
 use crate::git::{self, AutoStash};
 use crate::git_rpc::{to_json, Args};
@@ -41,8 +40,7 @@ const MOVES_HEAD: &[&str] = &[
     "rebaseBranch", "reset", "continueOperation", "cherryPick", "revert", "undo", "redo",
 ];
 
-/// Api methods that call the git layer with the same arguments (src/main/index.ts maps
-/// them straight to git.ts too).
+/// Api methods that call the git layer with the same arguments.
 const GIT_PASS_THROUGH: &[&str] = &[
     "log", "commitDetails", "diff", "status", "branches", "remotes", "stashes", "tags",
     "fileHistory", "blame", "fileAt", "listFiles", "listTree", "readWorkingFile", "searchChanges",

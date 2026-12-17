@@ -1,4 +1,4 @@
-//! Undo / redo for local git operations, like GitKraken (port of src/main/history.ts).
+//! Undo / redo for local git operations, like GitKraken.
 //!
 //! Every recorded action stores a snapshot of HEAD and all local branches before and after
 //! it. Undo moves things back to the "before" snapshot, redo to the "after" one:

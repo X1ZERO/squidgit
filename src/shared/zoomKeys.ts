@@ -24,5 +24,5 @@ export function zoomAction(input: KeyInput, platform: string): 'in' | 'out' | 'r
 export const ZOOM_MIN = -3
 export const ZOOM_MAX = 4
 export const ZOOM_STEP = 0.5
-/** Electron zoom level → percent (each level is 20%). */
+/** Zoom level → percent (each level is 20%). */
 export const zoomPercent = (level: number) => Math.round(Math.pow(1.2, level) * 100)

@@ -1,4 +1,4 @@
-// Stand-in for src/main/history.ts that runs the Rust port (src-tauri/src/history.rs).
+// Undo history for the tests, run by src-tauri/src/history.rs through the bridge.
 // record() is split in two calls around the action, which itself runs through the bridge.
 import { call } from './bridge.ts'
 

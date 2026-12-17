@@ -1,4 +1,4 @@
-// Renderer build for Tauri (electron.vite.config.ts still builds the Electron app until it is removed).
+// The web UI: `npm run dev` serves it to the Tauri window, `tauri build` bundles dist/ into the app.
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'

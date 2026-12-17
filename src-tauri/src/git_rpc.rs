@@ -1,4 +1,4 @@
-//! The functions of git.rs under their src/main/git.ts names, called with JSON positional
+//! The functions of git.rs under their Api (camelCase) names, called with JSON positional
 //! arguments. Used by the `api` command for methods that go straight to git, and by
 //! examples/git_rpc.rs so the TypeScript tests in tests/ can run against the Rust code.
 

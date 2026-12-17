@@ -6,7 +6,7 @@ import { realpathSync } from 'node:fs'
 // real path: macOS /var -> /private/var, Windows 8.3 names like RUNNER~1
 const tmpdir = () => realpathSync.native(osTmpdir())
 import { join } from 'node:path'
-import * as git from '../src/main/git.ts'
+import * as git from './rust/git.ts'
 import { parseDiff, buildPatch } from '../src/shared/diff.ts'
 import { layoutGraph } from '../src/shared/graph.ts'
 import { parseRemoteUrl } from '../src/shared/remoteUrl.ts'
@@ -286,18 +286,15 @@ test('clone creates nested folders', async () => {
   const target = join(mkdtempSync(join(tmpdir(), 'squidgit-c-')), 'host', 'owner', 'proj')
   await git.clone(src, target)
   assert.equal((await git.log(target, 5)).length, 1)
-  assert.equal(git.repoNameFromUrl('git@github.com:mez/my-app.git'), 'my-app')
-  assert.equal(git.repoNameFromUrl('https://gitlab.com/g/sub/x/'), 'x')
+  assert.equal(await git.repoNameFromUrl('git@github.com:mez/my-app.git'), 'my-app')
+  assert.equal(await git.repoNameFromUrl('https://gitlab.com/g/sub/x/'), 'x')
 })
 
 test('WSL2 repos run through wsl.exe with translated paths', { skip: process.platform === 'win32' ? 'fake wsl.exe is a node script' : false }, async () => {
-  const { parseWslPath, toUnc, normalizeWslPath, windowsToMnt } = await import('../src/shared/wsl.ts')
-  assert.deepEqual(parseWslPath('\\\\wsl$\\Ubuntu\\home\\mez\\app'), { distro: 'Ubuntu', linux: '/home/mez/app' })
-  assert.deepEqual(parseWslPath('//wsl.localhost/Ubuntu-22.04/'), { distro: 'Ubuntu-22.04', linux: '/' })
-  assert.equal(parseWslPath('C:\\code\\app'), null)
-  assert.equal(normalizeWslPath('\\\\wsl$\\Ubuntu\\home\\mez'), '\\\\wsl.localhost\\Ubuntu\\home\\mez')
-  assert.equal(windowsToMnt('C:\\Users\\mez\\.ssh\\id'), '/mnt/c/Users/mez/.ssh/id')
-  assert.equal(git.wslEnv('FOO/p', ['GIT_EDITOR', 'FOO']), 'FOO/p:GIT_EDITOR')
+  // path parsing itself is unit-tested in src-tauri/src/paths.rs; this builds test paths
+  const toUnc = (distro: string, linux: string) => `\\\\wsl.localhost\\${distro}${linux.replace(/\/+$/, '').replace(/\//g, '\\')}`
+  assert.equal(toUnc('Ubuntu', '/home/mez/'), '\\\\wsl.localhost\\Ubuntu\\home\\mez')
+  assert.equal(await git.wslEnv('FOO/p', ['GIT_EDITOR', 'FOO']), 'FOO/p:GIT_EDITOR')
 
   const log = join(mkdtempSync(join(tmpdir(), 'squidgit-wsllog-')), 'calls.txt')
   process.env.SQUIDGIT_WSL_EXE = join(process.cwd(), 'tests', 'fake-wsl.mjs')
@@ -348,7 +345,7 @@ test('listTree and readWorkingFile show every project file', async () => {
   const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs')
     const { join } = await import('node:path')
   const { execFileSync } = await import('node:child_process')
-  const git = await import('../src/main/git.ts')
+  const git = await import('./rust/git.ts')
   const dir = mkdtempSync(join(tmpdir(), 'sq-tree-'))
   const run = (...a: string[]) => execFileSync('git', a, { cwd: dir })
   run('init', '-q', '-b', 'main')

@@ -1,5 +1,5 @@
 //! Author photos for the commit graph: Gravatar (by email hash) or the GitHub avatar for
-//! GitHub "noreply" commit emails (port of src/main/avatars.ts). Results, including "no
+//! GitHub "noreply" commit emails. Results, including "no
 //! photo", are cached on disk so each email is looked up at most once a week.
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};

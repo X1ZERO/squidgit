@@ -1,4 +1,4 @@
-//! Per-repository credentials for git network commands (port of src/main/auth.ts).
+//! Per-repository credentials for git network commands.
 //!
 //! HTTPS: a token is sent as an `Authorization: Basic` header scoped to the account's
 //! host, passed through GIT_CONFIG_COUNT/KEY/VALUE environment variables, so the token

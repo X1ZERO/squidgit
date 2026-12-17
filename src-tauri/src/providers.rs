@@ -1,5 +1,4 @@
-//! GitHub and GitLab (cloud or self-hosted) pull/merge request support
-//! (port of src/main/providers.ts).
+//! GitHub and GitLab (cloud or self-hosted) pull/merge request support.
 
 use crate::git::{self, Result};
 use crate::remote_url::parse_remote_url;

@@ -1,138 +1,38 @@
 {
   "name": "squidgit",
   "productName": "Squidgit",
-  "version": "1.1.4",
+  "version": "2.0.0",
   "description": "A cute, fast Git GUI for macOS and Windows",
   "author": "Mez",
   "license": "MIT",
-  "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "start": "electron-vite preview",
+    "dev": "tauri dev",
+    "build": "tauri build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
     "test:e2e": "tauri build --debug --no-bundle && node --test --test-concurrency=1 --experimental-strip-types tests/e2e/*.e2e.ts",
-    "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist": "npm run build && electron-builder --publish never",
-    "dist:linux-to-win": "npm run build && electron-builder --win zip --publish never",
     "vite:dev": "vite",
     "vite:build": "vite build",
-    "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
-    "test:rust": "node --import ./tests/rust/register.mjs --test --experimental-strip-types tests/git.test.ts tests/submodules.test.ts tests/undo.test.ts"
-  },
-  "build": {
-    "appId": "dev.mez.squidgit",
-    "productName": "Squidgit",
-    "directories": {
-      "output": "release",
-      "buildResources": "build"
-    },
-    "files": [
-      "out/**/*",
-      "package.json"
-    ],
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
-      ],
-      "category": "public.app-category.developer-tools",
-      "icon": "build/icon.png",
-      "artifactName": "Squidgit-${version}-mac-${arch}.${ext}"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.ico",
-      "artifactName": "Squidgit-${version}-win-${arch}.${ext}",
-      "signAndEditExecutable": false
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "artifactName": "Squidgit-${version}-win-${arch}.${ext}",
-      "shortcutName": "Squidgit",
-      "uninstallDisplayName": "Squidgit"
-    },
-    "artifactName": "Squidgit-${version}-${arch}.${ext}",
-    "afterPack": "build/after-pack.cjs",
-    "extraResources": [
-      {
-        "from": "build/icon.png",
-        "to": "icon.png"
-      }
-    ],
-    "linux": {
-      "icon": "build/icon.png"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "X1ZERO",
-        "repo": "squidgit",
-        "releaseType": "draft"
-      }
-    ],
-    "dmg": {
-      "artifactName": "Squidgit-${version}-mac-${arch}.${ext}"
-    }
+    "tauri": "tauri"
   },
   "devDependencies": {
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/cli": "^2.13.1",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-opener": "^2.7.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^45.6.2",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
     "lucide-react": "^1.89.0",
-    "playwright-core": "^1.66.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "resedit": "^3.1.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/X1ZERO/squidgit.git"
-  },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
   },
   "homepage": "https://github.com/X1ZERO/squidgit"
 }

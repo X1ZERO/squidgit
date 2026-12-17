@@ -11,7 +11,7 @@ process.env.GIT_CONFIG_VALUE_0 = 'always'
 process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'Test'
 process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@example.com'
 
-const git = await import('../src/main/git.ts')
+const git = await import('./rust/git.ts')
 const tmp = () => mkdtempSync(join(realpathSync.native(osTmpdir()), 'squidgit-sub-'))
 
 async function repoWithCommit(file: string, text: string) {

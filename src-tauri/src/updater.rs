@@ -1,4 +1,4 @@
-//! Auto-update from GitHub Releases (replaces src/main/updater.ts and macUpdate.ts).
+//! Auto-update from GitHub Releases.
 //!
 //! Tauri's updater downloads a release signed with the project's updater key and verifies
 //! it before installing. Windows: runs the new NSIS installer. macOS: swaps the .app

@@ -19,9 +19,7 @@
     "noEmit": true
   },
   "include": [
-    "electron.vite.config.ts",
-    "src/main/**/*",
-    "src/preload/**/*",
+    "vite.config.ts",
     "src/shared/**/*"
   ]
 }

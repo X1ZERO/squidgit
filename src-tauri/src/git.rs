@@ -1,4 +1,4 @@
-//! Thin wrapper around the git CLI (port of src/main/git.ts). Every call is spawned
+//! Thin wrapper around the git CLI. Every call is spawned
 //! without a shell, so branch names, paths and messages are passed as plain arguments.
 
 use crate::paths::{

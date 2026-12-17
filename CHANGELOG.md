@@ -2,6 +2,22 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.0] - 2026-12-17
+
+Squidgit now runs on [Tauri 2](https://tauri.app) instead of Electron. The UI is the same; everything behind it (git, accounts, undo, pull requests, updates) was rewritten in Rust.
+
+### Before you install
+- **Uninstall 1.x first.** 1.x can't update itself to 2.0. Recent repos, workspaces, tabs and preferences carry over.
+- **Add your access tokens again** (Settings → Accounts). 1.x encrypted them in a way 2.0 can't read. Accounts, SSH keys and commit identities are kept; only the tokens need re-entering. Tokens are now kept in the macOS Keychain or Windows Credential Manager.
+
+### Changes
+- Updates are signed and checked before they install, on Windows and macOS alike.
+- Installer names changed: `Squidgit_2.0.0_x64-setup.exe`, `Squidgit_2.0.0_aarch64.dmg`, `Squidgit_2.0.0_x64.dmg`.
+- Settings → About shows the Tauri version instead of the Electron version.
+
+### Quality
+- The git tests now check the Rust code the app ships, and the app tests drive the real app over WebDriver before every release (on Linux; macOS has no WebDriver).
+
 ## [1.1.4] - 2026-12-17
 
 ### Fixes

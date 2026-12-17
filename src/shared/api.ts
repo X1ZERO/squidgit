@@ -34,8 +34,8 @@ export interface DiffRequest {
 }
 
 /**
- * Everything the renderer can ask the main process to do.
- * Each method becomes one IPC channel (see preload + main/index.ts).
+ * Everything the UI can ask the backend to do. Each call goes through one Tauri command
+ * (src/renderer/src/lib/tauriBridge.ts → src-tauri/src/api.rs).
  */
 export interface Api {
   // repositories
@@ -109,7 +109,7 @@ export interface Api {
   installUpdate(): Promise<void>
   /** open a pre-filled GitHub issue */
   reportProblem(): Promise<void>
-  appInfo(): Promise<{ version: string; /** e.g. "Electron 45.6.2" or "Tauri 2.9.0" */ runtime: string; platform: string; arch: string; repoUrl: string }>
+  appInfo(): Promise<{ version: string; /** e.g. "Tauri 2.9.0" */ runtime: string; platform: string; arch: string; repoUrl: string }>
   applyPatch(repo: string, patch: string, opts: { cached: boolean; reverse: boolean }): Promise<void>
   commit(repo: string, message: string, amend: boolean): Promise<void>
   lastCommitMessage(repo: string): Promise<string>

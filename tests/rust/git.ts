@@ -1,5 +1,5 @@
-// Stand-in for src/main/git.ts that runs the Rust port (src-tauri/src/git.rs) through the
-// git_rpc example, so the existing tests check the Rust code. Loaded by tests/rust/hooks.mjs.
+// The git layer for the tests: each call runs src-tauri/src/git.rs through the git_rpc
+// example (tests/rust/bridge.ts), so the git tests check the code the app ships.
 import { call } from './bridge.ts'
 
 const fn =
@@ -83,7 +83,8 @@ export const searchChanges = fn('searchChanges')
 
 // git.ts's synchronous helpers stay TypeScript here (a sync bridge call isn't worth it);
 // their Rust versions have their own unit tests in src-tauri.
-export { repoNameFromUrl, wslEnv, fsPath, fromGit, toGit, repoJoin } from '../../src/main/git.ts'
+export const repoNameFromUrl = fn('repoNameFromUrl')
+export const wslEnv = fn('wslEnv')
 
 /** Hooks the TS version exposes; the Rust side takes no TS callbacks. */
 export function setProgressSink() {}
