@@ -114,12 +114,25 @@ jobs:
           releaseId: ${{ needs.draft.outputs.id }}
           uploadUpdaterJson: false
           args: --target ${{ matrix.target }}
+      # Squidgit 1.x on macOS updates itself from Squidgit-<version>-mac-<arch>.zip (see
+      # scripts/legacy-feeds.mjs), so ship the app zipped under that name too.
+      - name: Zip the app for 1.x self-update (macOS)
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          arch=$([ "${{ matrix.target }}" = aarch64-apple-darwin ] && echo arm64 || echo x64)
+          dir=src-tauri/target/${{ matrix.target }}/release/bundle/macos
+          ditto -c -k --keepParent "$dir/Squidgit.app" "$dir/Squidgit-$v-mac-$arch.zip"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then gh release upload "$GITHUB_REF_NAME" "$dir/Squidgit-$v-mac-$arch.zip" --clobber; fi
       - uses: actions/upload-artifact@v6
         with:
           name: squidgit-${{ matrix.target }}
           path: |
             src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
             src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz*
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.zip
             src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe*
           if-no-files-found: error
 
@@ -129,10 +142,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Write latest.json and publish the release
+      - name: Write the update feeds and publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/updater-json.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > latest.json
-          gh release upload "$GITHUB_REF_NAME" latest.json --clobber --repo "$GITHUB_REPOSITORY"
+          # latest.yml / latest-mac.yml: what Squidgit 1.x (Electron) reads to update itself to this
+          node scripts/legacy-feeds.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
+          gh release upload "$GITHUB_REF_NAME" latest.json latest.yml latest-mac.yml --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

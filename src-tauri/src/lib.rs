@@ -4,6 +4,7 @@ pub mod avatars;
 pub mod git;
 pub mod git_rpc;
 pub mod history;
+mod legacy;
 pub mod paths;
 pub mod providers;
 pub mod remote_url;
@@ -59,6 +60,7 @@ pub fn run() {
             });
             window::create(app.handle())?;
             updater::start(app.handle());
+            legacy::remove_electron_install();
             Ok(())
         })
         .run(tauri::generate_context!())
