@@ -2,6 +2,11 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.1] - 2026-12-18
+
+### Fixes
+- The window title (and the taskbar or Dock entry) shows the open repo and branch again, as in 1.x.
+
 ## [2.0.0] - 2026-12-18
 
 Squidgit now runs on [Tauri 2](https://tauri.app) instead of Electron. The UI is the same; everything behind it (git, accounts, undo, pull requests, updates) was rewritten in Rust.

@@ -88,6 +88,14 @@ test('the repo opens with its branches, tags and changes', async () => {
   await page.getByText('new.txt', { exact: true }).first().waitFor()
 })
 
+test('the window title shows the repo and branch', async () => {
+  // the native title, not just document.title
+  const title = () => page.evaluate(() => (window as unknown as { __TAURI_INTERNALS__: { invoke(c: string, a: object): Promise<string> } }).__TAURI_INTERNALS__.invoke('plugin:window|title', { label: 'main' }))
+  await page.waitForFunction(() => document.title.includes('e2e-repo'))
+  await page.waitForTimeout(300)
+  assert.equal(await title(), 'e2e-repo (main) — Squidgit')
+})
+
 test('the branch picker opens its menu and it stays open', async () => {
   await page.locator('.sidebar button.picker').nth(1).click()
   await page.waitForTimeout(300)

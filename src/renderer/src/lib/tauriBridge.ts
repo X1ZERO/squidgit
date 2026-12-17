@@ -49,6 +49,12 @@ if (isTauri) {
     },
     { capture: true }
   )
+  // Window title: the UI sets document.title (repo and branch); Electron showed it in the
+  // title bar and taskbar by itself, Tauri needs it passed on.
+  const syncTitle = () => void getCurrentWindow().setTitle(document.title || 'Squidgit').catch(() => {})
+  new MutationObserver(syncTitle).observe(document.head, { childList: true, subtree: true, characterData: true })
+  syncTitle()
+
   // Window dragging. Tauri ignores CSS `-webkit-app-region`, so the bars styles.css marks as
   // drag regions move the window from here (on macOS they replace the hidden title bar).
   const DRAG = '.titlebar, .tabbar, .toolbar, .welcome'
