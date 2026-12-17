@@ -16,7 +16,13 @@
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist": "npm run build && electron-builder --publish never",
-    "dist:linux-to-win": "npm run build && electron-builder --win zip --publish never"
+    "dist:linux-to-win": "npm run build && electron-builder --win zip --publish never",
+    "vite:dev": "vite",
+    "vite:build": "vite build",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "test:rust": "node --import ./tests/rust/register.mjs --test --experimental-strip-types tests/git.test.ts tests/submodules.test.ts tests/undo.test.ts"
   },
   "build": {
     "appId": "dev.mez.squidgit",
@@ -102,6 +108,10 @@
   "devDependencies": {
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
