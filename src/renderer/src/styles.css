@@ -2695,9 +2695,38 @@ body.dragging-ref .sidebar .sb-item[draggable='true'] {
   font-weight: 700;
   color: var(--text);
 }
-.file-row.changed .ft-ic {
+.file-row.changed .ft-ic:not(.fi) {
   color: var(--accent-text);
 }
+/* file-type icons (lib/fileIcon.tsx) */
+.fi {
+  flex: none;
+  color: var(--muted);
+}
+.fi-code { color: #3b82c4; }
+.fi-web { color: #d9682b; }
+.fi-style { color: #b45cc9; }
+.fi-data { color: #a86f00; }
+.fi-config { color: #6b7d99; }
+.fi-shell { color: #23935f; }
+.fi-doc { color: #5f7fb0; }
+.fi-image { color: #d2486a; }
+.fi-media, .fi-audio { color: #c24f9a; }
+.fi-archive { color: #8a6a3d; }
+.fi-font { color: #6d4fd8; }
+.fi-lock, .fi-key { color: #b0892a; }
+[data-theme='dark'] .fi-code { color: #8ecbff; }
+[data-theme='dark'] .fi-web { color: #ffad7a; }
+[data-theme='dark'] .fi-style { color: #e3a6f5; }
+[data-theme='dark'] .fi-data { color: #ffd27a; }
+[data-theme='dark'] .fi-config { color: #aebbd2; }
+[data-theme='dark'] .fi-shell { color: #8fe3c0; }
+[data-theme='dark'] .fi-doc { color: #a9c3ec; }
+[data-theme='dark'] .fi-image { color: #ff9ab0; }
+[data-theme='dark'] .fi-media, [data-theme='dark'] .fi-audio { color: #ff9ad8; }
+[data-theme='dark'] .fi-archive { color: #d9b98a; }
+[data-theme='dark'] .fi-font { color: #c9b6ff; }
+[data-theme='dark'] .fi-lock, [data-theme='dark'] .fi-key { color: #f0cf7a; }
 .ft-dot {
   font-size: 10px;
   font-weight: 800;
@@ -2748,6 +2777,46 @@ body.dragging-ref .sidebar .sb-item[draggable='true'] {
 }
 .code-table tr:hover {
   background: var(--hover);
+}
+.fileview:focus {
+  outline: none;
+}
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg3);
+}
+.find-bar .filter {
+  max-width: 420px;
+}
+.find-bar .chip {
+  display: inline-grid;
+  place-items: center;
+  padding: 3px 6px;
+}
+.find-count {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-right: 4px;
+}
+.find-count.none {
+  color: var(--red);
+}
+mark.find-hit {
+  background: var(--warn-bg);
+  color: inherit;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--warn-line);
+}
+mark.find-cur {
+  background: var(--yellow);
+  color: var(--bg);
+  box-shadow: none;
 }
 
 .zoom-badge {

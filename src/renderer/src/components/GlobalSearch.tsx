@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileText, GitBranch, GitCommitHorizontal, Search } from 'lucide-react'
+import { GitBranch, GitCommitHorizontal, Search } from 'lucide-react'
+import { FileIcon } from '../lib/fileIcon'
 import type { Branch, Commit } from '@shared/types'
 import { api, relativeTime } from '../lib/repo'
 
@@ -81,8 +82,8 @@ export function GlobalSearch({ repo }: { repo: string | null }) {
     input.current?.blur()
   }
 
-  const icon = (k: Item['kind']) =>
-    k === 'branch' ? <GitBranch size={15} /> : k === 'commit' ? <GitCommitHorizontal size={15} /> : <FileText size={15} />
+  const icon = (it: Item) =>
+    it.kind === 'branch' ? <GitBranch size={15} /> : it.kind === 'commit' ? <GitCommitHorizontal size={15} /> : <FileIcon path={it.value} size={15} />
 
   return (
     <div className={`gsearch ${repo ? '' : 'disabled'}`}>
@@ -129,7 +130,7 @@ export function GlobalSearch({ repo }: { repo: string | null }) {
               onMouseEnter={() => setCursor(i)}
               onClick={() => pick(it)}
             >
-              <span className={`gs-ic ${it.kind}`}>{icon(it.kind)}</span>
+              <span className={`gs-ic ${it.kind}`}>{icon(it)}</span>
               <span className="gs-text">
                 <span className="gs-label">{it.label}</span>
                 <span className="gs-detail">{it.detail}</span>

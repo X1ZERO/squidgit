@@ -2,7 +2,7 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
-## [1.1.0] - 2026-12-16
+## [1.1.0] - 2026-12-17
 
 ### Submodules (sub repos)
 - **Clone** downloads submodules too (untick "Include submodules" to skip).
@@ -10,6 +10,10 @@ All notable changes to Squidgit. Versions follow [semantic versioning](https://s
 - A changed submodule shows as **"moved from `abc1234` → `def5678`"** with the list of new commits (or commits left behind), instead of a one-line text diff. Stage it to record the new commit, or Reset to go back. This works in Changes and in commit details.
 - **Submodules follow along** after checkout, pull, merge, rebase, reset, undo and redo. Turn this off in Settings → Preferences → Submodules.
 - Discarding a submodule change resets it to the recorded commit. It never deletes the submodule's files.
+
+### Code viewer
+- **Find in file:** Ctrl/⌘ F, Enter / Shift+Enter to step through matches, match case and regex toggles.
+- **File-type icons** in the project files tree, the code viewer and global search.
 
 ## [1.0.0] - 2026-12-15
 

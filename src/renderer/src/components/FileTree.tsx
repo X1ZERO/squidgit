@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, FileCode2, Folder, FolderOpen, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, FolderOpen, Search } from 'lucide-react'
+import { FileIcon } from '../lib/fileIcon'
 
 interface Node {
   name: string
@@ -86,7 +87,7 @@ export function FileTree({ files, changed, activePath, onOpen, onContext, header
         onContextMenu={(e) => onContext?.(e, path)}
       >
         <span className="ft-twist" />
-        <FileCode2 size={14} className="ft-ic" aria-hidden="true" />
+        <FileIcon path={path} className="ft-ic" />
         <span className="ft-name">{label}</span>
         {st && <span className={`fstat s-${st}`}>{st === '?' ? '+' : st}</span>}
       </div>
