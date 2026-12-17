@@ -2,6 +2,15 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.3] - 2026-12-17
+
+### New
+- **Custom colours:** Settings → Preferences → Colors. Pick a preset (Lavender, Ocean, Mint, Peach, Rose, Graphite) or your own accent, background, panel and text colours. They work with every theme.
+- **macOS updates itself** without code signing: Squidgit downloads and checks the update, then swaps it in when you click *Restart to update*. If you're on 1.1.2 or older, download this version by hand once; later updates are automatic.
+
+### Fixes
+- Commit graph avatars are no longer cut off at the left edge, and are a little smaller.
+
 ## [1.1.2] - 2026-12-17
 
 ### Changes
