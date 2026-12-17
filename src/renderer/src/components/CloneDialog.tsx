@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Account, Prefs, RepoInfo } from '@shared/types'
 import { parseRemoteUrl } from '@shared/remoteUrl'
 import { api } from '../lib/repo'
-import { errorText, useUi } from '../lib/ui'
+import { errorText, useEscapeToClose, useUi } from '../lib/ui'
 
 /** Clone a repo into a folder that is created for it, optionally with a chosen account. */
 export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onCloned: (r: RepoInfo) => void }) {
@@ -79,8 +79,10 @@ export function CloneDialog({ onClose, onCloned }: { onClose: () => void; onClon
     }
   }
 
+  const overlay = useEscapeToClose(onClose, !busy)
+
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div className="overlay" ref={overlay} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <form
         className="dialog wide"
         onSubmit={(e) => {

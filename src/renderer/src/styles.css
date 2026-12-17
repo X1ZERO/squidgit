@@ -1122,15 +1122,28 @@ h3, h4, .cp-subject, .ws-name {
   background: var(--line);
   margin: 4px 0;
 }
+/* bottom-center: in plain sight, and clear of the commit button and toolbar */
 .toasts {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
   z-index: 70;
-  max-width: 460px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+}
+.toast {
+  animation: toast-in 0.18s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 .toast {
   background: var(--bg3);

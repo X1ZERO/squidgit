@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Account, AccountInput, Prefs, ProviderKind } from '@shared/types'
 import { api } from '../lib/repo'
-import { errorText, useUi } from '../lib/ui'
+import { errorText, useEscapeToClose, useUi } from '../lib/ui'
 import { applyTheme } from '../lib/theme'
 import { AboutPanel } from './Update'
 import { resetAuthorPhotos } from '../lib/authors'
@@ -55,13 +55,15 @@ export function Settings({ onClose }: { onClose: () => void; repo?: string }) {
     if (p.authorPhotos !== undefined) resetAuthorPhotos()
   }
 
+  const overlay = useEscapeToClose(onClose)
+
   const tokenUrl =
     form?.kind === 'github'
       ? `https://${form.host === 'github.com' ? 'github.com' : form.host}/settings/tokens`
       : `https://${form?.host || 'gitlab.com'}/-/user_settings/personal_access_tokens`
 
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" ref={overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog wide settings">
         <div className="settings-head">
           <h3>Settings</h3>

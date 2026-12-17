@@ -91,10 +91,16 @@ export function UiProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!menu) return
     const close = () => setMenu(null)
-    window.addEventListener('click', close)
-    window.addEventListener('blur', close)
-    window.addEventListener('keydown', close)
+    // Listen from the next task on: React may run this effect while the click that opened
+    // the menu is still bubbling, and menus opened from a button (no real event to stop)
+    // would then close on that same click.
+    const t = setTimeout(() => {
+      window.addEventListener('click', close)
+      window.addEventListener('blur', close)
+      window.addEventListener('keydown', close)
+    })
     return () => {
+      clearTimeout(t)
       window.removeEventListener('click', close)
       window.removeEventListener('blur', close)
       window.removeEventListener('keydown', close)
@@ -129,21 +135,53 @@ export function UiProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Escape closes a modal wherever focus is. Only the topmost overlay reacts, so Escape in a
+ * prompt opened from Settings closes just the prompt. Put the returned ref on the overlay.
+ */
+export function useEscapeToClose(close: () => void, enabled = true) {
+  const ref = useRef<HTMLDivElement>(null)
+  const latest = useRef(close)
+  latest.current = close
+  useEffect(() => {
+    if (!enabled) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !ref.current) return
+      const all = document.querySelectorAll('.overlay')
+      if (all[all.length - 1] !== ref.current) return
+      e.preventDefault()
+      latest.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enabled])
+  return ref
+}
+
 function Dialog(props: AskOptions & { onClose: (v: Values | null) => void }) {
   const [values, setValues] = useState<Values>(() =>
     Object.fromEntries((props.fields ?? []).map((f) => [f.name, f.value ?? (f.type === 'checkbox' ? false : '')]))
   )
   const submit = () => props.onClose(values)
+  const formRef = useRef<HTMLFormElement>(null)
+  const overlay = useEscapeToClose(() => props.onClose(null))
+
+  // focus starts inside the dialog: one whose first field is a select or checkbox gets no
+  // autoFocus, and focus then stayed on the app behind it
+  useEffect(() => {
+    const el = formRef.current
+    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>('input, select, textarea, button')?.focus()
+  }, [])
 
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose(null)}>
+    <div className="overlay" ref={overlay} onMouseDown={(e) => e.target === e.currentTarget && props.onClose(null)}>
       <form
+        ref={formRef}
         className="dialog"
         onSubmit={(e) => {
           e.preventDefault()
           submit()
         }}
-        onKeyDown={(e) => e.key === 'Escape' && props.onClose(null)}
       >
         <h3>{props.title}</h3>
         {props.message && <div className="dialog-message">{props.message}</div>}
