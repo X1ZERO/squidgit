@@ -1,16 +1,21 @@
 // Auto-update from GitHub Releases.
 // Windows (NSIS install): download in the background, restart to install.
-// macOS: Squirrel.Mac only accepts signed apps, so unsigned builds get "Download" instead.
+// macOS: Squirrel.Mac only accepts signed apps, so unsigned builds update themselves
+// (macUpdate.ts); where that isn't possible (run from a disk image, read-only folder)
+// they get "Download" instead.
 import { app, BrowserWindow, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import electronUpdater from 'electron-updater'
 import type { UpdateState } from '../shared/types.ts'
 import { repoUrl } from '../shared/release.ts'
 import * as settings from './settings.ts'
+import * as macUpdate from './macUpdate.ts'
 
 const { autoUpdater } = electronUpdater
 let state: UpdateState = { status: 'idle', current: app.getVersion(), mode: 'install' }
 let started = false
+/** unsigned macOS: the update unpacked next to the app, ready to swap in */
+let macStaged: macUpdate.Staged | null = null
 
 function send() {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('update-state', state)
@@ -42,14 +47,26 @@ export async function start() {
     state = { ...state, status: 'disabled' }
     return
   }
-  const mode = process.platform === 'darwin' && !(await macSigned()) ? 'download' : 'install'
+  // unsigned macOS: the bundle we can replace ourselves, if any
+  const macSelf = process.platform === 'darwin' && !(await macSigned()) ? await macUpdate.selfUpdatableBundle() : null
+  const mode = process.platform === 'darwin' && !macSelf && !(await macSigned()) ? 'download' : 'install'
   state = { ...state, mode }
-  autoUpdater.autoDownload = mode === 'install'
-  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.autoDownload = mode === 'install' && !macSelf
+  autoUpdater.autoInstallOnAppQuit = !macSelf
   autoUpdater.allowPrerelease = false
   autoUpdater.on('checking-for-update', () => set({ status: 'checking', error: undefined }))
   autoUpdater.on('update-not-available', () => set({ status: 'none' }))
-  autoUpdater.on('update-available', (i) => set({ status: mode === 'install' ? 'downloading' : 'available', version: i.version, percent: 0 }))
+  autoUpdater.on('update-available', (i) => {
+    if (!macSelf) return set({ status: mode === 'install' ? 'downloading' : 'available', version: i.version, percent: 0 })
+    set({ status: 'downloading', version: i.version, percent: 0 })
+    macUpdate
+      .download(macSelf, i.version, i.files, (percent) => set({ percent }))
+      .then((staged) => {
+        macStaged = staged
+        set({ status: 'ready', version: i.version })
+      })
+      .catch((e) => set({ status: 'error', error: friendly(e) }))
+  })
   autoUpdater.on('download-progress', (p) => set({ status: 'downloading', percent: Math.round(p.percent) }))
   autoUpdater.on('update-downloaded', (i) => set({ status: 'ready', version: i.version }))
   autoUpdater.on('error', (e) => set({ status: 'error', error: friendly(e) }))
@@ -83,7 +100,8 @@ export async function check(): Promise<UpdateState> {
 
 export async function install() {
   if (state.status === 'ready') {
-    autoUpdater.quitAndInstall(false, true)
+    if (macStaged) macUpdate.install(macStaged)
+    else autoUpdater.quitAndInstall(false, true)
     return
   }
   // macOS without signing (or anything else): open the release page
