@@ -2,6 +2,13 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.2] - 2026-12-17
+
+### Changes
+- **Resizable sidebar:** drag the bar under the section menu (Changes … Settings) to give the branch list more or less room. The height is remembered; double-click the bar to reset.
+- The sidebar **mascot** is now a faint background behind the list instead of taking up space at the bottom.
+- **macOS:** the close / minimize / zoom buttons appear only when you move the pointer to the top-left corner, so the logo and tabs start at the edge of the window.
+
 ## [1.1.1] - 2026-12-17
 
 ### Fixes
