@@ -1,7 +1,7 @@
 {
   "name": "squidgit",
   "productName": "Squidgit",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A cute, fast Git GUI for macOS and Windows",
   "author": "Mez",
   "license": "MIT",

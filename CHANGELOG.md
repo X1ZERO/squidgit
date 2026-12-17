@@ -2,6 +2,14 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-17
+
+### Fixes
+- The **branch picker** under Repository opens its menu again (it closed on the same click).
+- **Dialogs close with Escape** wherever focus is, and focus starts inside them. The New worktree dialog no longer leaves the app stuck behind it.
+- **Settings** and **Clone** close with Escape too.
+- **Notifications** pop up at the bottom center, in plain sight, instead of covering the Commit button.
+
 ## [1.1.0] - 2026-12-17
 
 ### Submodules (sub repos)
