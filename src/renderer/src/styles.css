@@ -3520,3 +3520,63 @@ pre, code, .code, .diff-code, .code-table, .dl-code, .preview, .pv-line, .pv-tex
   border: 1px solid var(--warn-line, rgba(255, 184, 77, 0.35));
   font-size: 13px;
 }
+
+/* ---- sidebar: mascot as a faint background, resizable section menu ---- */
+.sidebar {
+  position: relative;
+}
+/* the scene sits behind the sidebar and takes no room of its own */
+.sb-art,
+.sb-art.tall {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 190px;
+  min-height: 0;
+  flex: none;
+  z-index: 0;
+  opacity: 0.22;
+  pointer-events: none;
+}
+.sidebar > :not(.sb-art) {
+  position: relative;
+  z-index: 1;
+}
+.sb-nav {
+  flex: none;
+}
+.sb-nav.sized {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.sb-nav.sized {
+  border-bottom: none;
+}
+.sb-resizer {
+  flex: none;
+  height: 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: row-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sb-resizer::after {
+  content: '';
+  width: 36px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background 0.12s, width 0.12s;
+}
+.sb-resizer:hover::after,
+body.row-resizing .sb-resizer::after {
+  width: 56px;
+  background: var(--accent);
+}
+body.row-resizing,
+body.row-resizing * {
+  cursor: row-resize !important;
+  user-select: none;
+}

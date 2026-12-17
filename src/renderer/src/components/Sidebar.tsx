@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   Archive,
   ChevronDown,
@@ -56,12 +56,67 @@ function PanelHead(p: { title: string; action?: ReactNode }) {
   )
 }
 
+/** Height of the section menu (Changes … Settings); null = its natural height. */
+const NAV_H_KEY = 'squidgit.sidebarNavHeight'
+const NAV_MIN = 72
+/** room always left for the list below it */
+const PANEL_MIN = 120
+
+function loadNavHeight(): number | null {
+  try {
+    const v = Number(localStorage.getItem(NAV_H_KEY))
+    return v > 0 ? v : null
+  } catch {
+    return null
+  }
+}
+function saveNavHeight(h: number | null) {
+  try {
+    if (h == null) localStorage.removeItem(NAV_H_KEY)
+    else localStorage.setItem(NAV_H_KEY, String(Math.round(h)))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, onHome, onRefresh }: Props) {
   /** single click on a branch or tag: jump to its commit in the graph */
   const goto = (hash: string) =>
     window.dispatchEvent(new CustomEvent('squidgit:goto', { detail: { repo: repo.path, kind: 'commit', value: hash } }))
   const ui = useUi()
   const [nav, setNav] = useState<Nav>('branches')
+  const [navH, setNavH] = useState<number | null>(loadNavHeight)
+  const navRef = useRef<HTMLElement>(null)
+
+  /** drag the bar under the section menu to trade height between the menu and the list */
+  const startNavResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const nav = navRef.current
+    const side = nav?.closest('.sidebar') as HTMLElement | null
+    if (!nav || !side) return
+    e.preventDefault()
+    const bar = e.currentTarget
+    bar.setPointerCapture(e.pointerId)
+    const startY = e.clientY
+    const startH = nav.getBoundingClientRect().height
+    // the menu may not grow past what leaves PANEL_MIN for the list
+    const max = side.getBoundingClientRect().bottom - nav.getBoundingClientRect().top - PANEL_MIN
+    let h = startH
+    document.body.classList.add('row-resizing')
+    const move = (ev: PointerEvent) => {
+      h = Math.max(NAV_MIN, Math.min(max, startH + ev.clientY - startY))
+      setNavH(h)
+    }
+    const up = () => {
+      bar.removeEventListener('pointermove', move)
+      bar.removeEventListener('pointerup', up)
+      bar.removeEventListener('pointercancel', up)
+      document.body.classList.remove('row-resizing')
+      saveNavHeight(h)
+    }
+    bar.addEventListener('pointermove', move)
+    bar.addEventListener('pointerup', up)
+    bar.addEventListener('pointercancel', up)
+  }
   const [filter, setFilter] = useState('')
   const [openRemotes, setOpenRemotes] = useState<Record<string, boolean>>({})
   const match = (s: string) => !filter || s.toLowerCase().includes(filter.toLowerCase())
@@ -141,6 +196,9 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
   ]
 
 
+  // the chosen height only applies while a list shares the sidebar; alone, the menu shows in full
+  const sizedNav = navH != null && nav !== 'changes'
+
   return (
     <aside className="sidebar">
       <div className="sb-top">
@@ -169,7 +227,12 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
         </div>
       </div>
 
-      <nav className="sb-nav" aria-label="Repository sections">
+      <nav
+        className={`sb-nav ${sizedNav ? 'sized' : ''}`}
+        ref={navRef}
+        style={sizedNav ? { height: navH } : undefined}
+        aria-label="Repository sections"
+      >
         <NavItem
           icon={<FileDiff size={17} />}
           label="Changes"
@@ -212,6 +275,20 @@ export function Sidebar({ repo, data, actions, selection, onSelect, onOpenRepo, 
         )}
         <NavItem icon={<Gear size={17} />} label="Settings" on={false} onClick={() => window.dispatchEvent(new Event('squidgit:open-settings'))} />
       </nav>
+
+      {nav !== 'changes' && (
+        <div
+          className="sb-resizer"
+          role="separator"
+          aria-orientation="horizontal"
+          title="Drag to resize · double-click to reset"
+          onPointerDown={startNavResize}
+          onDoubleClick={() => {
+            setNavH(null)
+            saveNavHeight(null)
+          }}
+        />
+      )}
 
       {nav !== 'changes' && (
         <div className="sb-panel">
