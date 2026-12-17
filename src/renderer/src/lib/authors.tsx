@@ -63,7 +63,11 @@ export function resetAuthorPhotos() {
 function usePhoto(email: string): string | null {
   const [, force] = useState(0)
   useEffect(() => {
-    const l = () => force((n) => n + 1)
+    // also ask again after resetAuthorPhotos() emptied the cache (photos switched back on)
+    const l = () => {
+      request(email)
+      force((n) => n + 1)
+    }
     listeners.add(l)
     request(email)
     return () => {
