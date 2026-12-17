@@ -56,6 +56,10 @@ jobs:
           git config --global core.autocrlf false
           npm test
       - run: npx electron-vite build
+      # click through the real app (menus, dialogs, staging, settings); a failure stops the release
+      - name: App tests (end-to-end)
+        shell: bash
+        run: node --test --test-concurrency=1 --experimental-strip-types tests/e2e/*.e2e.ts
 
       - name: Package (macOS)
         if: runner.os == 'macOS'

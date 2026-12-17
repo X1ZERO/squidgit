@@ -24,6 +24,9 @@ if (process.platform === 'darwin') {
   process.env.PATH = [...extra, process.env.PATH ?? ''].join(':')
 }
 
+// Automated UI tests (tests/e2e) run the app with its own settings folder, never the user's.
+if (process.env.SQUIDGIT_USER_DATA) app.setPath('userData', process.env.SQUIDGIT_USER_DATA)
+
 let win: BrowserWindow | null = null
 
 /** App icon for the window/taskbar (Windows, Linux) and the macOS Dock in dev mode. */

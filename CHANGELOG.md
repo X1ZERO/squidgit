@@ -2,6 +2,14 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.4] - 2026-12-17
+
+### Fixes
+- **Show author photos** works when you switch it back on. Before, photos stayed as initials until Squidgit restarted.
+
+### Quality
+- New automated app tests (`npm run test:e2e`) open Squidgit on a test repo and check menus, dialogs, staging, the sidebar divider, the commit graph and every setting. Each release now runs them on macOS and Windows before anything is built.
+
 ## [1.1.3] - 2026-12-17
 
 ### New
