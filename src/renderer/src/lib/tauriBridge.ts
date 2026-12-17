@@ -2,6 +2,7 @@
 // event subscriptions, on top of Tauri's invoke and events.
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Api } from '@shared/api'
 import { zoomAction } from '@shared/zoomKeys'
 
@@ -48,6 +49,23 @@ if (isTauri) {
     },
     { capture: true }
   )
+  // Window dragging. Tauri ignores CSS `-webkit-app-region`, so the bars styles.css marks as
+  // drag regions move the window from here (on macOS they replace the hidden title bar).
+  const DRAG = '.titlebar, .tabbar, .toolbar, .welcome'
+  const NO_DRAG =
+    '.tabs, .tab, .tab-new, .tb-icon, .gsearch, .update-pill, .welcome-card, .toolbar .split, .toolbar.card, button, input, select, textarea, a, [role=button]'
+  const onBar = (e: MouseEvent) => {
+    const t = e.target as Element | null
+    return !!t?.closest?.(DRAG) && !t.closest(NO_DRAG)
+  }
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.detail > 1 || !onBar(e)) return
+    void getCurrentWindow().startDragging().catch(() => {})
+  })
+  window.addEventListener('dblclick', (e) => {
+    if (onBar(e)) void getCurrentWindow().toggleMaximize().catch(() => {})
+  })
+
   // Ctrl+wheel and trackpad pinch (which arrives as a wheel event with ctrlKey)
   let lastWheel = 0
   window.addEventListener(
