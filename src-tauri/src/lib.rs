@@ -2,6 +2,12 @@ mod api;
 pub mod git;
 pub mod paths;
 pub mod git_rpc;
+pub mod auth;
+pub mod avatars;
+pub mod history;
+pub mod providers;
+pub mod remote_url;
+pub mod settings;
 
 use tauri::{Emitter, WebviewUrl, WebviewWindowBuilder};
 
@@ -20,6 +26,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![api::api])
         .setup(|app| {
+            git::set_auth_resolver(|repo, remote| Box::pin(auth::env_for_repo(repo, remote)));
             let handle = app.handle().clone();
             git::set_progress_sink(move |key, progress| {
                 let _ = handle.emit("git-progress", serde_json::json!({ "key": key, "progress": progress }));

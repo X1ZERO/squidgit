@@ -239,7 +239,7 @@ pub struct SubmoduleDiffRequest {
     pub commit: Option<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum AutoStash {
     #[default]

@@ -8,6 +8,10 @@ use serde_json::Value;
 
 type Result<T> = std::result::Result<T, String>;
 
+static PENDING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, crate::history::Pending>>> =
+    std::sync::LazyLock::new(Default::default);
+static PENDING_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 pub struct Args<'a>(pub &'a [Value]);
 
 impl Args<'_> {
@@ -181,6 +185,45 @@ pub async fn call(name: &str, args: &[Value]) -> Option<Result<Value>> {
         "searchChanges" => {
             j!(git::search_changes(&a.str(0)?, &a.str(1)?, a.bool(2), a.opt_str(3).as_deref(), a.u32(4)?).await?)
         }
+        // undo history (history.rs), for tests/rust/history.ts
+        "historyBegin" => {
+            #[derive(serde::Deserialize, Default)]
+            #[serde(rename_all = "camelCase")]
+            struct O {
+                discard: Option<crate::history::DiscardArgs>,
+                hard_reset: Option<bool>,
+                #[serde(rename = "move")]
+                mv: Option<String>,
+            }
+            async {
+                let o: O = a.de(1)?;
+                let mv = o.mv.as_deref().map(|m| match m {
+                    "soft" => crate::history::Move::Soft,
+                    "mixed" => crate::history::Move::Mixed,
+                    _ => crate::history::Move::Keep,
+                });
+                let opts = crate::history::RecordOpts { discard: o.discard, hard_reset: o.hard_reset.unwrap_or(false), mv };
+                let p = crate::history::begin(&a.str(0)?, opts).await?;
+                let id = PENDING_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                PENDING.lock().unwrap().insert(id, p);
+                to_json(id)
+            }
+            .await
+        }
+        "historyFinish" => {
+            async {
+                let id = a.0.first().and_then(Value::as_u64).ok_or("bad id")?;
+                let p = PENDING.lock().unwrap().remove(&id).ok_or("unknown pending action")?;
+                let kind = crate::history::Kind::parse(&a.str(2)?).ok_or("bad kind")?;
+                to_json(crate::history::finish(p, &a.str(1)?, kind).await?)
+            }
+            .await
+        }
+        "historyState" => j!(crate::history::state(&a.str(0)?).await),
+        // the TS functions default to carry mode
+        "historyUndo" => j!(crate::history::undo(&a.str(0)?, a.de::<Option<AutoStash>>(1)?.unwrap_or(AutoStash::Carry)).await?),
+        "historyRedo" => j!(crate::history::redo(&a.str(0)?, a.de::<Option<AutoStash>>(1)?.unwrap_or(AutoStash::Carry)).await?),
+        "historyClear" => to_json(crate::history::clear(&a.str(0).unwrap_or_default())),
         "repoJoin" => to_json(crate::paths::repo_join(&a.str(0).unwrap_or_default(), &a.str(1).unwrap_or_default())),
         _ => return None,
     };
