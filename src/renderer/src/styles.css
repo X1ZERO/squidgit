@@ -1696,8 +1696,10 @@ body {
   -webkit-app-region: drag;
   flex: none;
 }
+/* macOS: the window buttons only show on hover over the top-left corner, on top of the
+   logo, so the bar starts at the edge (see revealTrafficLightsOnHover in main/index.ts) */
 .platform-darwin .titlebar {
-  padding-left: 82px;
+  padding-left: 12px;
 }
 .tb-brand {
   display: flex;

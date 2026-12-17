@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell, Menu, nativeImage } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, Menu, nativeImage, screen } from 'electron'
 import { basename, join, posix } from 'node:path'
 import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -16,6 +16,7 @@ import { repoUrl } from '../shared/release.ts'
 import os from 'node:os'
 import { zoomAction, zoomPercent, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from '../shared/zoomKeys.ts'
 import { isWslPath, normalizeWslPath, parseWslPath, toUnc } from '../shared/wsl.ts'
+import { showTrafficLights, TRAFFIC_LIGHTS } from '../shared/trafficLights.ts'
 
 // Apps launched from Finder get a minimal PATH; make Homebrew / MacPorts git visible.
 if (process.platform === 'darwin') {
@@ -448,6 +449,7 @@ function createWindow() {
     title: 'Squidgit',
     backgroundColor: settings.prefs().theme === 'dark' ? '#1c1a2e' : '#fbf8ff',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    ...(process.platform === 'darwin' ? { trafficLightPosition: TRAFFIC_LIGHTS } : {}),
     icon: appIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -472,8 +474,33 @@ function createWindow() {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
+  if (process.platform === 'darwin') revealTrafficLightsOnHover(win)
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+/**
+ * macOS: hide the close / minimize / zoom buttons until the pointer reaches the top-left
+ * corner, so they don't push the logo and tabs aside. The pointer position is polled from
+ * here because the page gets no mouse events while the pointer is over the native buttons.
+ */
+function revealTrafficLightsOnHover(w: BrowserWindow) {
+  let shown = true
+  const set = (show: boolean) => {
+    if (show === shown || w.isDestroyed()) return
+    shown = show
+    w.setWindowButtonVisibility(show)
+  }
+  const tick = () => {
+    if (w.isDestroyed()) return
+    // full screen has its own buttons in the menu bar that slides down
+    if (w.isFullScreen()) return set(true)
+    set(w.isVisible() && showTrafficLights(screen.getCursorScreenPoint(), w.getContentBounds()))
+  }
+  set(false)
+  const timer = setInterval(tick, 80)
+  w.on('leave-full-screen', () => set(false))
+  w.on('closed', () => clearInterval(timer))
 }
 
 function zoom(wc: Electron.WebContents, act: 'in' | 'out' | 'reset') {
