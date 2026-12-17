@@ -17,8 +17,27 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg", "app"],
+    "targets": [
+      "nsis",
+      "dmg",
+      "app"
+    ],
     "category": "DeveloperTool",
-    "icon": ["icons/icon.png", "icons/icon.ico"]
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc5NDYxMzBENkMzQkNFMUIKUldRYnpqdHNEUk5HZVU0ZXkvdkFTLzM4WllmUGdBNytOeEtBSU1CRk5oMHVpeFdjcFB1eEUwOFMK",
+      "endpoints": [
+        "https://github.com/X1ZERO/squidgit/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

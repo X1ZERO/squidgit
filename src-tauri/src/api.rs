@@ -433,18 +433,19 @@ async fn dispatch(app: &AppHandle, method: &str, args: &[Value]) -> Result<Value
         }
 
         // ------------------------------------------------ app & updates
-        "updateState" | "checkForUpdates" => {
-            // the updater is ported in a later step
-            Ok(json!({ "status": "disabled", "current": app.package_info().version.to_string() }))
+        "updateState" => to_json(crate::updater::current()),
+        "checkForUpdates" => to_json(crate::updater::check(app).await),
+        "installUpdate" => {
+            crate::updater::install(app)?;
+            Ok(Value::Null)
         }
-        "installUpdate" => Ok(Value::Null),
         "reportProblem" => {
             report_problem(app)?;
             Ok(Value::Null)
         }
         "appInfo" => Ok(json!({
             "version": app.package_info().version.to_string(),
-            "electron": format!("Tauri {}", tauri::VERSION),
+            "runtime": format!("Tauri {}", tauri::VERSION),
             "platform": crate::node_platform(),
             "arch": node_arch(),
             "repoUrl": REPO_URL,

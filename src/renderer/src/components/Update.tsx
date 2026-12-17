@@ -73,7 +73,7 @@ export function AboutPanel(props: { autoUpdate: boolean; onAutoUpdate: (v: boole
         <div>
           <div className="about-name">Squidgit</div>
           <div className="muted small">
-            Version {info?.version ?? '…'} · Electron {info?.electron} · {info?.platform} {info?.arch}
+            Version {info?.version ?? '…'} · {info?.runtime} · {info?.platform} {info?.arch}
           </div>
         </div>
       </div>

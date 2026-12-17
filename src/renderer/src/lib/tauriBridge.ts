@@ -3,6 +3,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { Api } from '@shared/api'
+import { zoomAction } from '@shared/zoomKeys'
 
 export const isTauri = '__TAURI_INTERNALS__' in window
 
@@ -29,4 +30,36 @@ if (isTauri) {
   window.onUpdateState = (cb) => on('update-state', cb)
   window.onAppToast = (cb) => on('app-toast', cb)
   window.onZoom = (cb) => on('zoom-changed', cb)
+
+  // Zoom: Ctrl/Cmd + '+' / '-' / '0' on every platform and keyboard layout (Electron caught
+  // these before the page; here the page sends them to the backend, which zooms and saves).
+  const zoom = (action: 'in' | 'out' | 'reset') => void invoke('zoom', { action }).catch(() => {})
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const act = zoomAction(
+        { type: 'keyDown', key: e.key, code: e.code, control: e.ctrlKey, meta: e.metaKey, alt: e.altKey },
+        window.platform
+      )
+      if (!act) return
+      e.preventDefault()
+      e.stopPropagation()
+      zoom(act)
+    },
+    { capture: true }
+  )
+  // Ctrl+wheel and trackpad pinch (which arrives as a wheel event with ctrlKey)
+  let lastWheel = 0
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      const now = Date.now()
+      if (now - lastWheel < 150 || e.deltaY === 0) return
+      lastWheel = now
+      zoom(e.deltaY < 0 ? 'in' : 'out')
+    },
+    { passive: false }
+  )
 }

@@ -109,7 +109,7 @@ export interface Api {
   installUpdate(): Promise<void>
   /** open a pre-filled GitHub issue */
   reportProblem(): Promise<void>
-  appInfo(): Promise<{ version: string; electron: string; platform: string; arch: string; repoUrl: string }>
+  appInfo(): Promise<{ version: string; /** e.g. "Electron 45.6.2" or "Tauri 2.9.0" */ runtime: string; platform: string; arch: string; repoUrl: string }>
   applyPatch(repo: string, patch: string, opts: { cached: boolean; reverse: boolean }): Promise<void>
   commit(repo: string, message: string, amend: boolean): Promise<void>
   lastCommitMessage(repo: string): Promise<string>

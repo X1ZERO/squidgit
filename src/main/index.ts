@@ -256,7 +256,7 @@ const handlers: Api = {
   },
   appInfo: async () => ({
     version: app.getVersion(),
-    electron: process.versions.electron,
+    runtime: `Electron ${process.versions.electron}`,
     platform: process.platform,
     arch: process.arch,
     repoUrl: repoUrl()
