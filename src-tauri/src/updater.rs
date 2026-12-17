@@ -64,12 +64,16 @@ fn updatable() -> bool {
     if cfg!(debug_assertions) {
         return false;
     }
-    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     if cfg!(windows) {
-        let l = exe.to_lowercase();
-        return l.contains("\\programs\\") || l.contains("\\program files");
+        return std::env::current_exe().map(|exe| installed_by_nsis(&exe)).unwrap_or(false);
     }
     cfg!(target_os = "macos")
+}
+
+/// Windows: was this copy put there by our installer (and not, say, copied out of a zip)?
+/// The NSIS installer leaves uninstall.exe next to the app, wherever the user installed it.
+fn installed_by_nsis(exe: &std::path::Path) -> bool {
+    exe.parent().is_some_and(|dir| dir.join("uninstall.exe").is_file())
 }
 
 /// macOS: can this app replace its own bundle?
@@ -209,4 +213,21 @@ pub fn install(app: &AppHandle) -> Result<(), String> {
         None => format!("{REPO_URL}/releases/latest"),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_installs_are_found_by_their_uninstaller() {
+        // 2.0.0 looked for \Programs\ in the path, but the installer puts the app in
+        // %LOCALAPPDATA%\Squidgit, so installed copies never checked for updates
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("squidgit.exe");
+        std::fs::write(&exe, b"").unwrap();
+        assert!(!installed_by_nsis(&exe), "a copy without the installer's uninstaller");
+        std::fs::write(dir.path().join("uninstall.exe"), b"").unwrap();
+        assert!(installed_by_nsis(&exe), "an installed copy");
+    }
 }

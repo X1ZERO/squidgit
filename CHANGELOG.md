@@ -2,6 +2,11 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.2] - 2026-12-18
+
+### Fixes
+- **Windows: automatic updates work.** 2.0.0 and 2.0.1 didn't recognise their own installation folder, so they never checked for updates. If you're on 2.0.0 or 2.0.1 on Windows, download and run this version's installer once; later updates are automatic. (macOS, and 1.x on either system, update as usual.)
+
 ## [2.0.1] - 2026-12-18
 
 ### Fixes
