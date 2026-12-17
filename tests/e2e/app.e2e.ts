@@ -1,5 +1,7 @@
 // End-to-end tests: start the built app on a throwaway repo and use it like a person would.
-// Run with `npm run test:e2e` (builds first). Each test checks that a feature has the right
+// Run with `npm run test:e2e` (builds a debug app first). Needs tauri-driver and the platform's
+// WebDriver (Linux: WebKitWebDriver from webkitgtk-webdriver; Windows: msedgedriver). macOS has
+// no WebDriver for its web view, so these run on Linux and Windows. Each test checks that a feature has the right
 // effect, not just that a click changed something.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,15 +9,17 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
+import { Driver } from './driver.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const work = mkdtempSync(join(tmpdir(), 'squidgit-e2e-'))
 const repo = join(work, 'e2e-repo')
 const userData = join(work, 'user-data')
-const pageErrors: string[] = []
-let app: ElectronApplication
-let page: Page
+/** The debug build from `tauri build --debug --no-bundle`, or SQUIDGIT_APP */
+const appPath =
+  process.env.SQUIDGIT_APP ??
+  join(process.env.CARGO_TARGET_DIR ?? join(root, 'src-tauri/target'), 'debug', process.platform === 'win32' ? 'squidgit.exe' : 'squidgit')
+let page: Driver
 
 const git = (...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=Tester', '-c', 'user.email=tester@example.com', ...args], { cwd: repo, encoding: 'utf8' })
@@ -65,24 +69,16 @@ before(async () => {
   makeRepo()
   mkdirSync(userData, { recursive: true })
   writeFileSync(join(userData, 'settings.json'), JSON.stringify({ recent: [repo] }))
-  app = await electron.launch({ args: [root], env: { ...process.env, SQUIDGIT_USER_DATA: userData } })
-  // no native dialogs or browser windows during tests
-  await app.evaluate(({ dialog, shell }) => {
-    dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as never
-    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as never
-    shell.openExternal = async () => {}
-    shell.showItemInFolder = () => {}
-  })
-  page = await app.firstWindow()
-  page.setDefaultTimeout(10_000)
-  page.on('pageerror', (e) => pageErrors.push(e.message))
+  // SQUIDGIT_E2E: no native file pickers or browser windows, and page errors are collected
+  page = await Driver.launch(appPath, { SQUIDGIT_USER_DATA: userData, SQUIDGIT_E2E: '1' })
+  page.timeout = 10_000
   await page.getByText('e2e-repo', { exact: true }).first().click()
   await page.waitForSelector('.repo:not([hidden]) .sidebar')
   await page.waitForTimeout(1000)
 })
 
 after(async () => {
-  await app?.close()
+  await page?.close()
   rmSync(work, { recursive: true, force: true })
 })
 
@@ -237,6 +233,6 @@ test('author photos switch off and back on', async (t) => {
   await shown() // used to stay on initials until a restart
 })
 
-test('no errors in the page during the whole run', () => {
-  assert.deepEqual(pageErrors, [])
+test('no errors in the page during the whole run', async () => {
+  assert.deepEqual(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors), [])
 })

@@ -9,7 +9,7 @@ console.log(`${body}
 
 ---
 ### Install
-- **Windows:** download \`Squidgit-${version}-win-x64.exe\` and run it. It updates itself after that.
-- **macOS (Apple Silicon / Intel):** download \`Squidgit-${version}-mac-arm64.dmg\` or \`-mac-x64.dmg\` and drag Squidgit to Applications.
+- **Windows:** download \`Squidgit_${version}_x64-setup.exe\` and run it. It updates itself after that.
+- **macOS (Apple Silicon / Intel):** download \`Squidgit_${version}_aarch64.dmg\` or \`Squidgit_${version}_x64.dmg\` and drag Squidgit to Applications. It updates itself after that.
   If macOS says the app "is damaged" or "can't be opened", run once in Terminal: \`xattr -cr /Applications/Squidgit.app\`
 `)

@@ -14,5 +14,5 @@ pkg.repository.url = `https://${to}.git`
 pkg.homepage = `https://${to}`
 writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n')
 writeFileSync('src/shared/release.ts', readFileSync('src/shared/release.ts', 'utf8').replace(/owner: '[^']*', repo: '[^']*'/, `owner: '${owner}', repo: '${repo}'`))
-for (const f of ['README.md']) writeFileSync(f, readFileSync(f, 'utf8').split(from).join(to))
+for (const f of ['README.md', 'src-tauri/src/api.rs', 'src-tauri/tauri.conf.json']) writeFileSync(f, readFileSync(f, 'utf8').split(from).join(to))
 console.log(`Now publishing to https://${to}`)

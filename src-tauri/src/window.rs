@@ -26,7 +26,15 @@ fn percent(level: f64) -> u32 {
 
 pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let prefs = settings::prefs();
-    let init = format!("window.platform = {:?};", crate::node_platform());
+    let mut init = format!("window.platform = {:?};", crate::node_platform());
+    if crate::api::e2e() {
+        // app tests read window.__errors at the end: every uncaught error from page load on
+        init.push_str(
+            "window.__errors = []; \
+             addEventListener('error', (e) => window.__errors.push(String(e.message))); \
+             addEventListener('unhandledrejection', (e) => window.__errors.push(String(e.reason && e.reason.message || e.reason)));",
+        );
+    }
     let dark = prefs.theme == "dark";
     let bg = if dark { tauri::window::Color(0x1c, 0x1a, 0x2e, 0xff) } else { tauri::window::Color(0xfb, 0xf8, 0xff, 0xff) };
     #[allow(unused_mut)]

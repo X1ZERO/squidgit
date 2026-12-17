@@ -1,4 +1,4 @@
-mod api;
+pub mod api;
 pub mod auth;
 pub mod avatars;
 pub mod git;
@@ -29,6 +29,16 @@ pub fn run() {
         let path = std::env::var("PATH").unwrap_or_default();
         std::env::set_var("PATH", format!("/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:{path}"));
     }
+    // Our own tokio runtime, with worker threads that have room for the git layer's large
+    // async state machines: in debug builds they overflowed tokio's default 2 MiB stack.
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(8 * 1024 * 1024)
+        .build()
+        .expect("could not start the async runtime");
+    tauri::async_runtime::set(runtime.handle().clone());
+    // lives as long as the app
+    Box::leak(Box::new(runtime));
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

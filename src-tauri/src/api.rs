@@ -200,7 +200,15 @@ async fn wsl_home(distro: &str) -> Result<String> {
     Ok(to_unc(distro, if home.is_empty() { "/" } else { &home }))
 }
 
+/// App tests (tests/e2e) set SQUIDGIT_E2E: no native file pickers, browsers or file managers open.
+pub fn e2e() -> bool {
+    std::env::var_os("SQUIDGIT_E2E").is_some()
+}
+
 async fn pick(app: &AppHandle, default_path: Option<String>, folder: bool) -> Option<String> {
+    if e2e() {
+        return None;
+    }
     let (tx, rx) = tokio::sync::oneshot::channel();
     let mut d = app.dialog().file();
     if let Some(p) = default_path.filter(|p| !p.is_empty()) {
@@ -258,6 +266,9 @@ fn open_in_editor(app: &AppHandle, repo: &str, path: &str, line: Option<u64>) ->
 }
 
 fn report_problem(app: &AppHandle) -> Result<()> {
+    if e2e() {
+        return Ok(());
+    }
     let system = format!(
         "Squidgit {} · {} {} · Tauri {}",
         app.package_info().version,
@@ -350,13 +361,15 @@ async fn dispatch(app: &AppHandle, method: &str, args: &[Value]) -> Result<Value
         "openExternal" => {
             let url = a.str(0)?;
             let l = url.to_lowercase();
-            if l.starts_with("http://") || l.starts_with("https://") {
+            if (l.starts_with("http://") || l.starts_with("https://")) && !e2e() {
                 app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())?;
             }
             Ok(Value::Null)
         }
         "showInFolder" => {
-            app.opener().reveal_item_in_dir(a.str(0)?).map_err(|e| e.to_string())?;
+            if !e2e() {
+                app.opener().reveal_item_in_dir(a.str(0)?).map_err(|e| e.to_string())?;
+            }
             Ok(Value::Null)
         }
         "joinPath" => {
