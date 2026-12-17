@@ -38,7 +38,12 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --draft --title "Squidgit ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
           # drafts can't be looked up by tag, so find the id in the list
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -1)
+          # (a new draft can take a few seconds to show up in the list)
+          for i in $(seq 1 10); do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -1)
+            [ -n "$id" ] && break
+            sleep 3
+          done
           [ -n "$id" ] || { echo "::error::Draft release not found"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
