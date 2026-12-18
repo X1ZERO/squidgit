@@ -2,6 +2,12 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.3] - 2026-12-18
+
+### Fixes
+- Notifications look tidier: the coloured bar on the left is straight (it was bent by the rounded corners), with a little more room for the text.
+- Notifications say what was done ("Fetched all remotes", "Pulled") instead of just "Done" when git has nothing else to report.
+
 ## [2.0.2] - 2026-12-18
 
 ### Fixes

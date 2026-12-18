@@ -5,6 +5,7 @@
 // Playwright's, and actions wait until the element is there and visible.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { writeFileSync } from 'node:fs'
 
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf'
 type Ref = { [ELEMENT]: string }
@@ -117,6 +118,11 @@ export class Driver {
   }
 
   waitForTimeout = (ms: number) => sleep(ms)
+
+  /** Save a PNG of the window (only used when SQUIDGIT_E2E_SHOTS names a folder). */
+  async screenshot(opts: { path: string }) {
+    writeFileSync(opts.path, Buffer.from(await this.cmd<string>('GET', '/screenshot'), 'base64'))
+  }
 
   locator = (css: string, opts: { hasText?: Text } = {}) => new Locator(this, [{ css, ...opts }])
   getByText = (text: Text, opts: { exact?: boolean } = {}) => new Locator(this, [{ text, ...opts }])

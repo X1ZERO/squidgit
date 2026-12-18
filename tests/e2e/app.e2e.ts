@@ -161,6 +161,24 @@ test('a notification does not cover the Commit button', async () => {
   await page.locator('.toast').first().click()
 })
 
+test('a notification names what was done, with a straight colour bar', async () => {
+  // no remotes here, so git fetch prints nothing; the toast should not just say "Done"
+  await page.locator('.tool-btn', { hasText: 'Fetch' }).click()
+  const toast = page.locator('.toast', { hasText: 'Fetched all remotes' })
+  await toast.waitFor()
+  if (process.env.SQUIDGIT_E2E_SHOTS) await page.screenshot({ path: join(process.env.SQUIDGIT_E2E_SHOTS, 'toast.png') })
+  const bar = await toast.evaluate((el) => {
+    const s = getComputedStyle(el, '::before')
+    const t = getComputedStyle(el)
+    const content = el.clientHeight - parseFloat(t.paddingTop) - parseFloat(t.paddingBottom)
+    return { width: s.width, height: parseFloat(s.height), content, side: t.borderLeftWidth }
+  })
+  assert.equal(bar.width, '3px')
+  assert.equal(bar.side, '1px', 'the bar is not a thick rounded border')
+  assert.equal(bar.height, bar.content, 'the bar runs the full height of the text')
+  await toast.click()
+})
+
 test('the sidebar divider resizes the menu, remembers it, and resets on double-click', async () => {
   await page.locator('.sb-nav').getByText('Branches', { exact: true }).click()
   const bar = page.locator('.sb-resizer')

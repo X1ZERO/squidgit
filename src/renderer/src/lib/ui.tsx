@@ -127,7 +127,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
             className={`toast ${t.kind}`}
             onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}
           >
-            {t.text}
+            <span>{t.text}</span>
           </div>
         ))}
       </div>

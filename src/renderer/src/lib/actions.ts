@@ -24,7 +24,10 @@ export function useActions(
       setBusy(label)
       try {
         const out = await fn()
-        const text = typeof out === 'string' && out.trim() ? out.trim() : done
+        // git prints nothing for many actions; the backend then says just "Done", and the
+        // action's own message ("Fetched all remotes") reads better
+        const said = typeof out === 'string' ? out.trim() : ''
+        const text = said && said !== 'Done' ? said : done ?? said
         if (text) ui.toast(text.length > 400 ? text.slice(0, 400) + '…' : text, /conflict/i.test(text) ? 'error' : 'info')
         return true
       } catch (e) {
