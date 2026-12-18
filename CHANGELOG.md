@@ -8,6 +8,7 @@ All notable changes to Squidgit. Versions follow [semantic versioning](https://s
 - Windows: tabs can be dragged to reorder them again, and branches can be dragged onto other branches to merge or rebase. Since 2.0, Windows ignored these drags.
 
 ### Changes
+- Merging always makes a merge commit, even when a fast-forward would do, so the history shows where each branch came in. Its message names both sides, as GitKraken does: "Merge branch 'feature/login' into main" (or "remote-tracking branch", "tag", "commit"). The "--no-ff" checkbox and the extra "(merge commit)" drag-and-drop item are gone.
 - Notifications all have the same width, so several at once line up in a tidy column.
 
 ## [2.0.3] - 2026-12-18

@@ -220,13 +220,9 @@ export function useActions(
       },
       async merge(ref: string) {
         if (!current) return ui.toast('Check out a branch first.', 'error')
-        const v = await ui.ask({
-          title: `Merge ${ref} into ${current}`,
-          fields: [{ name: 'noff', label: 'Always create a merge commit (--no-ff)', type: 'checkbox', value: false }],
-          okLabel: 'Merge'
-        })
-        if (!v) return
-        await run('Merging', () => api.merge(repo, ref, !!v.noff))
+        if (!(await ui.confirm(`Merge ${ref} into ${current}?`, 'A merge commit records it, even when a fast-forward would do.', 'Merge'))) return
+        // always a merge commit, as GitKraken does, so the history shows where each branch came in
+        await run('Merging', () => api.merge(repo, ref, true))
       },
       async rebase(onto: string) {
         if (!current) return ui.toast('Check out a branch first.', 'error')
@@ -514,11 +510,7 @@ export function useActions(
           const t = target.name
           if (t === src.name) return
           items.push(
-            { label: `Merge ${src.name} into ${t}`, onClick: () => run(`Merging ${src.name} into ${t}`, () => api.mergeInto(repo, src.name, t, false)) },
-            {
-              label: `Merge ${src.name} into ${t} (merge commit)`,
-              onClick: () => run(`Merging ${src.name} into ${t}`, () => api.mergeInto(repo, src.name, t, true))
-            }
+            { label: `Merge ${src.name} into ${t}`, onClick: () => run(`Merging ${src.name} into ${t}`, () => api.mergeInto(repo, src.name, t, true)) }
           )
           if (localSrc)
             items.push({ label: `Rebase ${src.name} onto ${t}`, onClick: () => run(`Rebasing ${src.name}`, () => api.rebaseBranch(repo, src.name, t)) })

@@ -19,6 +19,33 @@ async function newRepo(): Promise<string> {
   return dir
 }
 
+test('a merge always makes a commit that names both branches', async () => {
+  const repo = await newRepo()
+  writeFileSync(join(repo, 'a.txt'), 'one\n')
+  await git.stage(repo, ['a.txt'])
+  await git.commit(repo, 'first', false)
+  await git.createBranch(repo, 'feature/x', 'HEAD', true)
+  writeFileSync(join(repo, 'b.txt'), 'b\n')
+  await git.stage(repo, ['b.txt'])
+  await git.commit(repo, 'feature work', false)
+  await git.run(repo, ['tag', 'v1'])
+  // main has nothing new, so git alone would just fast-forward
+  await git.checkout(repo, 'main')
+  await git.merge(repo, 'feature/x', true)
+  const head = async () => (await git.run(repo, ['log', '-1', '--format=%s|%p'])).trim().split('|')
+  let [subject, parents] = await head()
+  assert.equal(subject, "Merge branch 'feature/x' into main")
+  assert.equal(parents.split(' ').length, 2, 'a merge commit, not a fast-forward')
+
+  // other kinds of ref, and the drag-and-drop merge that checks out the target first
+  await git.createBranch(repo, 'release', 'HEAD~1', false)
+  await git.mergeInto(repo, 'v1', 'release', true)
+  ;[subject, parents] = await head()
+  assert.equal(subject, "Merge tag 'v1' into release")
+  assert.equal(parents.split(' ').length, 2)
+  assert.equal((await git.status(repo)).branch, 'release')
+})
+
 test('commit, branch, merge and graph', async () => {
   const repo = await newRepo()
   writeFileSync(join(repo, 'a.txt'), 'one\n')

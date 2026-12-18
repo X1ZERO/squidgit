@@ -1181,8 +1181,31 @@ pub async fn merge(repo: &str, reference: &str, no_ff: bool, mode: AutoStash) ->
     if no_ff {
         a.push("--no-ff");
     }
+    // name both sides, as GitKraken does; git leaves out "into main" for main and master.
+    // On a conflict git keeps this message for the commit that finishes the merge.
+    let target = current_branch(repo).await?;
+    let msg = if target.is_empty() { None } else { Some(merge_message(repo, reference, &target).await) };
+    if let Some(m) = &msg {
+        a.extend(["-m", m.as_str()]);
+    }
     a.extend(["--no-edit", reference]);
     may_conflict(repo, &a, None).await
+}
+
+/// "Merge branch 'feature' into main", in git's wording for each kind of ref.
+async fn merge_message(repo: &str, reference: &str, target: &str) -> String {
+    let mut kind = "commit";
+    for (prefix, name) in [("refs/heads/", "branch"), ("refs/remotes/", "remote-tracking branch"), ("refs/tags/", "tag")] {
+        if ref_exists(repo, &format!("{prefix}{reference}")).await {
+            kind = name;
+            break;
+        }
+    }
+    format!("Merge {kind} '{reference}' into {target}")
+}
+
+async fn ref_exists(repo: &str, full: &str) -> bool {
+    run(repo, &["show-ref", "--verify", "--quiet", full]).await.is_ok()
 }
 
 pub async fn rebase(repo: &str, onto: &str, mode: AutoStash) -> Result<String> {
