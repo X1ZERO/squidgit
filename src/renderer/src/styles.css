@@ -1755,6 +1755,34 @@ body {
 .titlebar .tab:hover {
   background: var(--hover);
 }
+/* tab drag and drop: the tab being moved fades, and a bar marks where it will land */
+.titlebar .tab {
+  position: relative;
+}
+.titlebar .tab.dragging {
+  opacity: 0.35;
+}
+.titlebar .tab.drop-before::before,
+.titlebar .tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  pointer-events: none;
+}
+.titlebar .tab.drop-before::before {
+  left: -4px;
+}
+.titlebar .tab:first-child.drop-before::before {
+  left: 0; /* the tab strip would clip it */
+}
+.titlebar .tab.drop-after::after {
+  right: -4px;
+}
 .titlebar .tab.active {
   background: var(--bg2);
   border-color: var(--line);

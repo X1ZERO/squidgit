@@ -27,6 +27,21 @@ interface Props {
 export function TitleBar(p: Props) {
   const ui = useUi()
   const [drag, setDrag] = useState<number | null>(null)
+  /** the gap the dragged tab would land in: 0 = before the first tab, tabs.length = after the last */
+  const [gap, setGap] = useState<number | null>(null)
+  const endDrag = () => {
+    setDrag(null)
+    setGap(null)
+  }
+  const dropTab = () => {
+    if (drag !== null && gap !== null) {
+      const to = gap > drag ? gap - 1 : gap
+      if (to !== drag) p.onReorder(drag, to)
+    }
+    endDrag()
+  }
+  // landing next to itself changes nothing, so no marker there
+  const marker = drag !== null && gap !== null && gap !== drag && gap !== drag + 1 ? gap : null
   const activeRepo = p.tabs[p.active]?.repo ?? null
   return (
     <div className="titlebar">
@@ -34,20 +49,47 @@ export function TitleBar(p: Props) {
         <SquidMark className="tb-brand-mark" />
         <span className="tb-brand-name">Squidgit</span>
       </div>
-      <div className="tabs" role="tablist">
+      <div
+        className="tabs"
+        role="tablist"
+        onDragOver={(e) => {
+          if (drag === null) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(e) => {
+          if (drag === null) return
+          e.preventDefault()
+          dropTab()
+        }}
+      >
         {p.tabs.map((t, i) => (
           <div
             key={t.id}
             role="tab"
             aria-selected={i === p.active}
-            className={`tab ${i === p.active ? 'active' : ''}`}
+            className={[
+              'tab',
+              i === p.active && 'active',
+              i === drag && 'dragging',
+              marker === i && 'drop-before',
+              marker === i + 1 && i === p.tabs.length - 1 && 'drop-after'
+            ]
+              .filter(Boolean)
+              .join(' ')}
             title={t.repo?.path ?? 'Home'}
             draggable
-            onDragStart={() => setDrag(i)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => {
-              if (drag !== null && drag !== i) p.onReorder(drag, i)
-              setDrag(null)
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move'
+              // WebKit (macOS, Linux) starts a drag only when it carries data
+              e.dataTransfer.setData('application/x-squidgit-tab', String(i))
+              setDrag(i)
+            }}
+            onDragEnd={endDrag}
+            onDragOver={(e) => {
+              if (drag === null) return
+              const r = e.currentTarget.getBoundingClientRect()
+              setGap(e.clientX < r.left + r.width / 2 ? i : i + 1)
             }}
             onMouseDown={(e) => {
               if (e.button === 1) {

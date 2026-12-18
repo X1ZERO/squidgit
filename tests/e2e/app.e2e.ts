@@ -262,6 +262,45 @@ test('author photos switch off and back on', async (t) => {
   await shown() // used to stay on initials until a restart
 })
 
+test('dragging a tab fades it, marks where it lands, and moves it there', async () => {
+  await page.locator('.tab-new').click()
+  const names = () => page.evaluate(() => [...document.querySelectorAll('.titlebar .tab .tab-name')].map((e) => e.textContent))
+  assert.deepEqual(await names(), ['e2e-repo', 'Home'])
+  // HTML5 drag events, as the webview sends them for a real mouse drag
+  const fire = (type: string, index: number, side: 'left' | 'right') =>
+    page.evaluate(
+      ([type, index, side]) => {
+        const w = window as unknown as { __dt?: DataTransfer }
+        w.__dt ??= new DataTransfer()
+        const tab = document.querySelectorAll('.titlebar .tab')[index as number]
+        const r = tab.getBoundingClientRect()
+        const x = side === 'left' ? r.left + 4 : r.right - 4
+        tab.dispatchEvent(new DragEvent(type as string, { bubbles: true, cancelable: true, clientX: x, clientY: r.top + 5, dataTransfer: w.__dt }))
+      },
+      [type, index, side] as never
+    )
+  const classes = () => page.evaluate(() => [...document.querySelectorAll('.titlebar .tab')].map((t) => t.className))
+  await fire('dragstart', 0, 'left')
+  await fire('dragover', 1, 'right')
+  await page.waitForTimeout(100)
+  const [dragged, target] = await classes()
+  assert.match(dragged, /\bdragging\b/, 'the dragged tab fades')
+  assert.match(target, /\bdrop-after\b/, 'a marker after Home')
+  if (process.env.SQUIDGIT_E2E_SHOTS) await page.screenshot({ path: join(process.env.SQUIDGIT_E2E_SHOTS, 'tab-drag.png') })
+  // over its own slot there is nothing to show
+  await fire('dragover', 1, 'left')
+  await page.waitForTimeout(100)
+  assert.ok(!(await classes()).some((c) => /drop-/.test(c)), 'no marker where nothing would change')
+  await fire('dragover', 1, 'right')
+  await fire('drop', 1, 'right')
+  await page.waitForTimeout(200)
+  assert.deepEqual(await names(), ['Home', 'e2e-repo'])
+  assert.ok(!(await classes()).some((c) => /dragging|drop-/.test(c)), 'markers cleared after the drop')
+  // put things back for the tests after this one
+  await page.locator('.titlebar .tab', { hasText: 'Home' }).locator('.tab-x').click()
+  await page.waitForSelector('.repo:not([hidden]) .sidebar')
+})
+
 test('no errors in the page during the whole run', async () => {
   assert.deepEqual(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors), [])
 })
