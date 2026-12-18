@@ -4,6 +4,9 @@ All notable changes to Squidgit. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Fixes
+- Windows: tabs can be dragged to reorder them again, and branches can be dragged onto other branches to merge or rebase. Since 2.0, Windows ignored these drags.
+
 ### Changes
 - Notifications all have the same width, so several at once line up in a tidy column.
 

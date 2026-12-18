@@ -43,7 +43,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .inner_size(1440.0, 900.0)
         .min_inner_size(960.0, 600.0)
         .background_color(bg)
-        .initialization_script(&init);
+        .initialization_script(&init)
+        // Tauri's file-drop handler swallows the page's own drag and drop on Windows, so
+        // tabs couldn't be reordered and branches couldn't be dropped onto each other.
+        // Squidgit doesn't take files dropped from outside, so it's off everywhere.
+        .disable_drag_drop_handler();
     #[cfg(target_os = "macos")]
     {
         b = b
