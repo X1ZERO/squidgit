@@ -161,7 +161,7 @@ test('a notification does not cover the Commit button', async () => {
   await page.locator('.toast').first().click()
 })
 
-test('a notification names what was done, with a straight colour bar', async () => {
+test('notifications name what was done, line up, and have a straight colour bar', async () => {
   // no remotes here, so git fetch prints nothing; the toast should not just say "Done"
   await page.locator('.tool-btn', { hasText: 'Fetch' }).click()
   const toast = page.locator('.toast', { hasText: 'Fetched all remotes' })
@@ -176,6 +176,9 @@ test('a notification names what was done, with a straight colour bar', async () 
   assert.equal(bar.width, '3px')
   assert.equal(bar.side, '1px', 'the bar is not a thick rounded border')
   assert.equal(bar.height, bar.content, 'the bar runs the full height of the text')
+  // every toast has the same width, not its text's, so a stack lines up
+  const width = await toast.evaluate((el) => [Math.round(el.getBoundingClientRect().width), Math.min(400, innerWidth - 32)])
+  assert.equal(width[0], width[1], `toast is ${width[0]}px, expected ${width[1]}px`)
   await toast.click()
 })
 

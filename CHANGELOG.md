@@ -2,6 +2,11 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changes
+- Notifications all have the same width, so several at once line up in a tidy column.
+
 ## [2.0.3] - 2026-12-18
 
 ### Fixes

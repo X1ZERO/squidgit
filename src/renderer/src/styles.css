@@ -1130,11 +1130,11 @@ h3, h4, .cp-subject, .ws-name {
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 8px;
   z-index: 70;
-  width: max-content;
-  max-width: min(560px, calc(100vw - 32px));
+  /* one width for every toast, so a stack lines up instead of forming a ragged pyramid */
+  width: min(400px, calc(100vw - 32px));
+  align-items: stretch;
 }
 @keyframes toast-in {
   from {
@@ -1147,7 +1147,6 @@ h3, h4, .cp-subject, .ws-name {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  min-width: 160px;
   background: var(--bg3);
   border: 1px solid var(--line);
   border-radius: 10px;
