@@ -117,7 +117,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.draft.outputs.id }}
-          uploadUpdaterJson: false
+          includeUpdaterJson: false
           args: --target ${{ matrix.target }}
       # Squidgit 1.x on macOS updates itself from Squidgit-<version>-mac-<arch>.zip (see
       # scripts/legacy-feeds.mjs), so ship the app zipped under that name too.
