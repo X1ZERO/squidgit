@@ -88,7 +88,8 @@ export class Driver {
   }
 
   async close() {
-    await fetch(this.base, { method: 'DELETE' }).catch(() => {})
+    // a session that won't end must not keep the test run (and CI) waiting
+    await fetch(this.base, { method: 'DELETE', signal: AbortSignal.timeout(5000) }).catch(() => {})
     this.proc.kill()
   }
 

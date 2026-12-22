@@ -10,7 +10,7 @@
     "build": "tauri build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
-    "test:e2e": "tauri build --debug --no-bundle && node --test --test-concurrency=1 --experimental-strip-types tests/e2e/*.e2e.ts",
+    "test:e2e": "tauri build --debug --no-bundle && node --test --test-concurrency=1 --test-force-exit --experimental-strip-types tests/e2e/*.e2e.ts",
     "vite:dev": "vite",
     "vite:build": "vite build",
     "tauri": "tauri"
