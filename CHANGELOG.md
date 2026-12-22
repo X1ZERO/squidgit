@@ -2,7 +2,7 @@
 
 All notable changes to Squidgit. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [2.0.4] - 2026-12-22
 
 ### Fixes
 - Windows: tabs can be dragged to reorder them again, and branches can be dragged onto other branches to merge or rebase. Since 2.0, Windows ignored these drags.
